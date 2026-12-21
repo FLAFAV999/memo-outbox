@@ -1,0 +1,8 @@
+@import "tailwindcss";
+
+@theme {
+  --font-mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+}
+
+html { color-scheme: dark; }
+::selection { background: rgb(52 211 153 / 0.35); }

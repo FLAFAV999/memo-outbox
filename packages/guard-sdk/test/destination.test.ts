@@ -95,6 +95,18 @@ describe("checkSep29MemoRequired", () => {
     expect(f).toHaveBeenCalledWith(`https://h.example/accounts/${G}`, expect.anything());
   });
 
+  it("detects required in a browser-like runtime without Buffer (regression: must not fail open)", async () => {
+    const plain = (async () => ({ ok: true, status: 200, json: async () => ({ data: { "config.memo_required": "MQ==" } }) })) as unknown as typeof fetch;
+    const saved = globalThis.Buffer;
+    try {
+      (globalThis as { Buffer?: unknown }).Buffer = undefined;
+      const r = await checkSep29MemoRequired(G, { fetch: plain });
+      expect(r).toMatchObject({ status: "required", treatAsRequired: true });
+    } finally {
+      globalThis.Buffer = saved;
+    }
+  });
+
   it("detects optional when the entry is absent or not '1'", async () => {
     const none = await checkSep29MemoRequired(G, { fetch: (async () => jsonResponse(200, { data: {} })) as typeof fetch });
     expect(none).toMatchObject({ status: "not_required", treatAsRequired: false });

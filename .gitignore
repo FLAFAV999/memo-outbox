@@ -19,3 +19,7 @@ coverage/
 # Local editor / agent settings
 .claude/settings.local.json
 .DS_Store
+
+# Relay runtime state (may contain signed tx envelopes; local only)
+.relay-state.json
+.relay-state.json.tmp

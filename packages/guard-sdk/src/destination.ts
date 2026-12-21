@@ -8,7 +8,7 @@
  *    and `encodeMuxedContractAddress(C, id)`. It has no top-level decode helper for W, so we
  *    unpack it here with the same layout as the SDK's internal `unpackMuxedContract`.
  */
-import { StrKey, encodeMuxedContractAddress } from "@stellar/stellar-sdk";
+import { StrKey, encodeMuxedContractAddress } from "@stellar/stellar-sdk/base";
 
 export const U64_MAX = (1n << 64n) - 1n;
 
@@ -223,12 +223,17 @@ export async function checkSep29MemoRequired(gAddress: string, options: Sep29Opt
   }
 }
 
+/**
+ * Decode a Horizon base64 data value. Uses `atob` (browsers and Node >= 16),
+ * not `Buffer`: browsers have no `Buffer`, and catching that ReferenceError
+ * here would silently turn "memo required" into "not required" (fail-open).
+ */
 function decodeDataValue(v: string): string {
   if (v === "1") return "1"; // tolerate already-decoded values from mocks / proxies
   try {
-    return Buffer.from(v, "base64").toString("utf8");
+    return atob(v);
   } catch {
-    return "";
+    return ""; // not valid base64: treat as not "1"
   }
 }
 

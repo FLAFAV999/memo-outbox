@@ -1,0 +1,26 @@
+{
+  "name": "@memo-outbox/relay",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MemoOutbox relayer: watches `created` events, sends the Classic payment with memo, then calls mark_fulfilled",
+  "type": "module",
+  "main": "./dist/index.js",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node --env-file-if-exists=../../.env dist/index.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@memo-outbox/guard-sdk": "0.1.0",
+    "@stellar/stellar-sdk": "17.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
