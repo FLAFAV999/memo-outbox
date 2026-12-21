@@ -22,7 +22,8 @@ export interface StellarChainOptions {
   horizonUrl: string;
   networkPassphrase: string;
   contractId: string;
-  keypair: Keypair;
+  /** Relayer signing key. Omit for read-only mode (reads only, no signing). */
+  keypair?: Keypair;
   /** Multiplier on Horizon's fetchBaseFee, to get included under surge pricing. */
   feeMultiplier: number;
   /** Hard cap on the per-operation inclusion fee, in stroops. */
@@ -36,16 +37,29 @@ export class StellarChain implements ChainPort {
   readonly rpc: rpc.Server;
   readonly horizon: Horizon.Server;
   private readonly contract: Contract;
+  /** Source account for simulated reads. Simulation needs no funded account or signature. */
+  private readonly readSource: string;
 
   constructor(private readonly o: StellarChainOptions) {
+    this.readSource = o.keypair?.publicKey() ?? Keypair.random().publicKey();
     const allowHttp = o.rpcUrl.startsWith("http://") || o.horizonUrl.startsWith("http://");
     this.rpc = new rpc.Server(o.rpcUrl, { allowHttp });
     this.horizon = new Horizon.Server(o.horizonUrl, { allowHttp });
     this.contract = new Contract(o.contractId);
   }
 
-  get publicKey() {
-    return this.o.keypair.publicKey();
+  get readOnly(): boolean {
+    return !this.o.keypair;
+  }
+
+  /** The relayer key. Throws in read-only mode: nothing can be signed. */
+  private get signer(): Keypair {
+    if (!this.o.keypair) throw new Error("read-only relay: no relayer key configured");
+    return this.o.keypair;
+  }
+
+  get publicKey(): string {
+    return this.signer.publicKey();
   }
 
   nowSeconds() {
@@ -58,7 +72,7 @@ export class StellarChain implements ChainPort {
 
   /** Read-only call through simulation (no fee, no signature). */
   private async read(method: string, ...args: xdr.ScVal[]): Promise<unknown> {
-    const tx = new TransactionBuilder(new Account(this.publicKey, "0"), {
+    const tx = new TransactionBuilder(new Account(this.readSource, "0"), {
       fee: "100",
       networkPassphrase: this.o.networkPassphrase,
     })
@@ -110,7 +124,7 @@ export class StellarChain implements ChainPort {
       .addMemo(req.memo)
       .setTimeout(this.o.classicTimeoutSec)
       .build();
-    tx.sign(this.o.keypair);
+    tx.sign(this.signer);
     return { hash: Buffer.from(tx.hash()).toString("hex"), xdr: tx.toXDR(), maxTime: Number(tx.timeBounds?.maxTime ?? 0) };
   }
 
@@ -147,7 +161,7 @@ export class StellarChain implements ChainPort {
       .setTimeout(60)
       .build();
     const prepared = await this.rpc.prepareTransaction(tx);
-    prepared.sign(this.o.keypair);
+    prepared.sign(this.signer);
     const sent = await this.rpc.sendTransaction(prepared);
     if (sent.status === "ERROR" || sent.status === "TRY_AGAIN_LATER") {
       throw new Error(`mark_fulfilled send ${sent.status}`);

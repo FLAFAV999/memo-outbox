@@ -2,16 +2,16 @@ import { useMemo, useState } from "react";
 import { scoreAssetRisk, detectAddressPoisoning, classifyClaimableSpam, resolveDestination, type AssetRiskInput, type ClaimableInput } from "@memo-outbox/guard-sdk";
 import { Button, Card, Chip, Field, Mono, Pill, inputCls, riskTone } from "../components/ui";
 import { CIRCLE, DEMO_ISSUERS, HORIZON_URL, IDS } from "../config";
-import { diffAddress, fmtMs, makeLookalike, timeIt } from "../lib/format";
+import { cleanReason, diffAddress, fmtMs, makeLookalike, timeIt } from "../lib/format";
 
 export function ClearShieldTab() {
   return (
-    <div className="space-y-6">
-      <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 px-5 py-4 text-sm text-emerald-100">
-        <strong>Instant contextual warnings (0 ms)</strong> instead of a blind 30-second anti-scam timer users hate. Every check below runs locally in your browser, even with the relay offline.
-      </div>
+    <div className="space-y-4">
+      <p className="text-sm text-slate-400">
+        <strong className="text-emerald-300">Instant contextual warnings, not a blind 30-second timer.</strong> Every check runs locally in your browser, even with the relay offline.
+      </p>
       <AssetPanel />
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <PoisoningPanel />
         <SpamPanel />
       </div>
@@ -62,14 +62,14 @@ function AssetPanel() {
 
   return (
     <Card title="1 · Asset impersonator checker" subtitle="scoreAssetRisk(): lookalike codes, issuer verification, stellar.toml, issuer age" right={<Pill>{fmtMs(ms)}</Pill>}>
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className="mb-3 flex flex-wrap gap-2">
         {ASSET_SAMPLES.map((s, i) => (
           <Chip key={s.label} active={sel === i} onClick={() => pick(i)}>
             {s.label}
           </Chip>
         ))}
       </div>
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2">
         <div className="grid grid-cols-2 gap-3">
           <Field label="Asset code">
             <input className={inputCls} value={code} onChange={(e) => { setCode(e.target.value); setSel(-1); }} />
@@ -103,7 +103,7 @@ function AssetPanel() {
           </div>
           <ul className="mt-3 space-y-1 text-sm text-slate-300">
             {risk.reasons.map((x) => (
-              <li key={x}>• {x}</li>
+              <li key={x}>• {cleanReason(x)}</li>
             ))}
           </ul>
           {risk.level !== "safe" && (

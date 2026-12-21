@@ -1,15 +1,15 @@
 import { useState } from "react";
 import { Button, Card, Chip, ExtLink, Mono, Pill, inputCls } from "../components/ui";
-import { IDS, PROOF_TXS, expertAccount, expertContract, expertTx } from "../config";
+import { IDS, PROOF_TXS, expertAccount, expertContract, expertTx, type ProofFlow } from "../config";
 import { stroopsToXlm } from "../lib/format";
 import { horizonMemo, relay, type WithdrawalView } from "../lib/relay";
 
 export function ProofsTab() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <LookupCard />
       <EvidenceCard />
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <WhyCard />
         <TrustCard />
       </div>
@@ -18,9 +18,9 @@ export function ProofsTab() {
 }
 
 const QUICK = [
-  { id: "1", label: "#1 Fulfilled (5 XLM, Memo ID)" },
-  { id: "2", label: "#2 Refunded (1 XLM, 3rd-party refund)" },
-  { id: "3", label: "#3 Smart Account C… fulfilled" },
+  { id: "1", label: "#1 Fulfilled (G…)" },
+  { id: "2", label: "#2 Refunded (3rd-party)" },
+  { id: "3", label: "#3 Fulfilled (C… Smart Acct)" },
 ];
 
 function LookupCard() {
@@ -59,8 +59,8 @@ function LookupCard() {
             {q.label}
           </Chip>
         ))}
-        <div className="flex gap-2">
-          <input className={`${inputCls} w-24`} value={id} onChange={(e) => setId(e.target.value)} />
+        <div className="flex shrink-0 items-center gap-2">
+          <input className={`${inputCls.replace("w-full ", "")} w-24`} value={id} onChange={(e) => setId(e.target.value)} inputMode="numeric" aria-label="Withdrawal id" />
           <Button tone="ghost" onClick={() => void load(id)} disabled={loading}>{loading ? "…" : "Look up"}</Button>
         </div>
       </div>
@@ -94,6 +94,14 @@ function Row({ k, children }: { k: string; children: React.ReactNode }) {
     </div>
   );
 }
+
+const FLOW_TONE: Record<ProofFlow, "slate" | "green" | "amber" | "violet" | "sky"> = {
+  Deploy: "slate",
+  "Happy G…": "green",
+  Refund: "amber",
+  "Smart Acct C…": "violet",
+  "Demo Trigger": "sky",
+};
 
 function EvidenceCard() {
   const contracts = [
@@ -133,7 +141,7 @@ function EvidenceCard() {
           <tbody>
             {PROOF_TXS.map((t) => (
               <tr key={t.hash} className="border-t border-slate-800/70">
-                <td className="py-1.5 pr-3 text-xs text-slate-400 whitespace-nowrap">{t.group}</td>
+                <td className="py-1.5 pr-3 whitespace-nowrap"><Pill tone={FLOW_TONE[t.group]}>{t.group}</Pill></td>
                 <td className="py-1.5 pr-3 text-slate-200">{t.label}</td>
                 <td className="py-1.5 whitespace-nowrap"><a href={expertTx(t.hash)} target="_blank" rel="noreferrer" className="font-mono text-xs text-sky-300 hover:underline">{t.hash.slice(0, 10)}…{t.hash.slice(-6)} ↗</a></td>
               </tr>
@@ -186,7 +194,7 @@ function TrustCard() {
       ],
     },
     {
-      title: "Client-side local (0 ms)",
+      title: "Client-side local (< 0.1 ms typical)",
       tone: "sky" as const,
       items: ["StrKey checksums: G / M / C / W", "Memo rules (28-byte UTF-8, u64)", "Asset impersonation scoring", "Address poisoning and claimable spam", "Pre-sign receipt + JSON"],
     },

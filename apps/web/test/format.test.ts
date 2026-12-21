@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { detectAddressPoisoning, explainWithdrawal, encodeMuxed } from "@memo-outbox/guard-sdk";
-import { parseAmount, stroopsToXlm, makeLookalike, diffAddress, short } from "../src/lib/format";
+import { parseAmount, stroopsToXlm, makeLookalike, diffAddress, short, fmtMs, cleanReason, routeLabel } from "../src/lib/format";
 import { IDS, PROOF_TXS } from "../src/config";
 
 describe("amount helpers (no floats)", () => {
@@ -49,5 +49,23 @@ describe("config", () => {
     expect(new Set(hashes).size).toBe(hashes.length);
     for (const h of hashes) expect(h).toMatch(/^[0-9a-f]{64}$/);
     expect(JSON.stringify({ IDS, PROOF_TXS })).not.toMatch(/\bS[A-Z2-7]{55}\b/);
+  });
+});
+
+describe("display formatting", () => {
+  it("fmtMs never shows 0.00 ms", () => {
+    expect(fmtMs(0)).toBe("< 0.1 ms");
+    expect(fmtMs(0.04)).toBe("< 0.1 ms");
+    expect(fmtMs(0.26)).toBe("0.3 ms");
+    expect(fmtMs(3.14)).toBe("3.1 ms");
+    expect(fmtMs(42.6)).toBe("43 ms");
+  });
+  it("cleanReason drops .0 on whole days and singularises 1 day", () => {
+    expect(cleanReason("Issuer account is very young (3.0 days).")).toBe("Issuer account is very young (3 days).");
+    expect(cleanReason("Issuer account is very young (1.0 days).")).toBe("Issuer account is very young (1 day).");
+    expect(cleanReason("Issuer account is very young (2.5 days).")).toBe("Issuer account is very young (2.5 days).");
+  });
+  it("routeLabel covers every receipt route", () => {
+    for (const r of ["memo_outbox_relay", "direct_transfer", "classic_payment"]) expect(routeLabel[r]).toBeTruthy();
   });
 });

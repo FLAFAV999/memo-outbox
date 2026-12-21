@@ -20,16 +20,32 @@ export interface DemoPublicInfo {
 export interface ApiContext {
   network: string;
   contractId: string;
-  relayerPublicKey: string;
+  /** null in read-only mode. */
+  relayerPublicKey: string | null;
   safetyLedgers: number;
   expertBase: string;
   chain: Pick<ChainPort, "getWithdrawal">;
-  relayer: Pick<Relayer, "process">;
+  /** Absent in read-only mode: on-chain reads work, nothing is signed. */
+  relayer?: Pick<Relayer, "process">;
+  /** Why the relay is read-only (shown on / and /health). */
+  readOnlyReason?: string;
   store: StateStore;
   lastLedger: () => number | null;
   demo?: DemoService;
+  /** Why the demo trigger is off when `demo` is absent. */
+  demoDisabledReason?: string;
   demoInfo?: DemoPublicInfo;
 }
+
+/** Endpoint index served at GET /. */
+export const ENDPOINTS = [
+  { method: "GET", path: "/health", about: "relay status, network, contract, mode" },
+  { method: "GET", path: "/withdrawals", about: "withdrawals this relay has seen (local state)" },
+  { method: "GET", path: "/withdrawals/:id", about: "on-chain get_withdrawal + relay record + Stellar Expert links" },
+  { method: "POST", path: "/relay/:id", about: "process one withdrawal now (needs a relayer key)" },
+  { method: "GET", path: "/demo/config", about: "public demo settings; enabled only on Testnet with ENABLE_DEMO_TRIGGER=true" },
+  { method: "POST", path: "/demo/withdraw", about: "Testnet-only demo withdrawal, <= 2 XLM, rate-limited" },
+] as const;
 
 const MAX_BODY = 4096;
 
@@ -91,9 +107,25 @@ export async function handle(ctx: ApiContext, req: IncomingMessage, res: ServerR
 
   if (method === "OPTIONS") return send(res, 204, null);
 
+  const mode = ctx.relayer ? "relayer" : "readOnly";
+
+  if (method === "GET" && path === "/") {
+    return send(res, 200, {
+      name: "MemoOutbox relay",
+      mode,
+      ...(ctx.relayer ? {} : { readOnlyReason: ctx.readOnlyReason ?? "no relayer key" }),
+      network: ctx.network,
+      contractId: ctx.contractId,
+      contract: contractLink(ctx.expertBase, ctx.contractId),
+      demoTrigger: ctx.demo?.state().enabled ? "enabled" : "disabled",
+      endpoints: ENDPOINTS,
+    });
+  }
+
   if (method === "GET" && path === "/health") {
     return send(res, 200, {
       ok: true,
+      mode,
       network: ctx.network,
       contractId: ctx.contractId,
       relayerPublicKey: ctx.relayerPublicKey,
@@ -130,13 +162,14 @@ export async function handle(ctx: ApiContext, req: IncomingMessage, res: ServerR
   if (method === "POST" && relay) {
     const id = parseId(relay[1]!);
     if (id === null) return send(res, 400, { error: "invalid id" });
+    if (!ctx.relayer) return send(res, 503, { error: `relay is read-only: ${ctx.readOnlyReason ?? "no relayer key"}` });
     const result = await ctx.relayer.process(id);
     const status = result.action === "not_found" ? 404 : result.action === "busy" ? 409 : result.action === "error" ? 502 : 200;
     return send(res, status, { id: id.toString(), result, relay: publicRecord(ctx.store.get(id)) });
   }
 
   if (method === "GET" && path === "/demo/config") {
-    const st = ctx.demo?.state() ?? { enabled: false as const, reason: "demo trigger not configured" };
+    const st = ctx.demo?.state() ?? { enabled: false as const, reason: ctx.demoDisabledReason ?? "demo trigger not configured" };
     return send(res, 200, {
       enabled: st.enabled,
       ...(st.enabled ? {} : { reason: st.reason }),
@@ -153,7 +186,7 @@ export async function handle(ctx: ApiContext, req: IncomingMessage, res: ServerR
   }
 
   if (method === "POST" && path === "/demo/withdraw") {
-    if (!ctx.demo) return send(res, 403, { error: "demo trigger disabled (set ENABLE_DEMO_TRIGGER=true)" });
+    if (!ctx.demo) return send(res, 403, { error: ctx.demoDisabledReason ?? "demo trigger disabled (set ENABLE_DEMO_TRIGGER=true)" });
     let body: unknown;
     try {
       body = await readJson(req);

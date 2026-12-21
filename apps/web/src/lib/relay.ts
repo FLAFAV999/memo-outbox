@@ -3,9 +3,11 @@ import { RELAY_URL, HORIZON_URL } from "../config";
 
 export interface Health {
   ok: boolean;
+  /** "readOnly" when the relay has no relayer key (reads only). Absent on older relays. */
+  mode?: "relayer" | "readOnly";
   network: string;
   contractId: string;
-  relayerPublicKey: string;
+  relayerPublicKey: string | null;
   lastLedger: number | null;
   safetyLedgers: number;
 }

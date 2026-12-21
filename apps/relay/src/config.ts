@@ -24,6 +24,18 @@ export interface RelayConfig {
 
 type Env = Record<string, string | undefined>;
 
+/**
+ * Public ids of the live Testnet deployment. Used only as a fallback when the
+ * passphrase is Testnet and neither an env var nor a CLI alias names them, so a
+ * fresh clone with no Stellar CLI setup still reads the live contract.
+ */
+export const TESTNET_DEFAULTS = {
+  contractId: "CDH3SMZRIUPR47BKLOIAMC65YYSMP72QH2AADE3MHB457XUQL4XUCLD3",
+  xlmSacId: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  demoSmartAccountId: "CCZRZDPEUNMEVYSZMLG2EKGSTMM5H6UAVZQY56IYPU2TEFWMFXVB53MP",
+  demoCexDest: "GBVJDPXBQUENIO6AMPWB25T4LNSAPVFGHUKN2KITMRIUHMDPKAZ6BXHX",
+} as const;
+
 function int(env: Env, name: string, def: number, min = 0): number {
   const raw = env[name];
   if (raw === undefined || raw === "") return def;
@@ -44,14 +56,20 @@ function cli(args: string[], what: string): string {
 
 export function loadConfig(env: Env = process.env): RelayConfig {
   const network = env.STELLAR_NETWORK_NAME || "testnet";
-  const contractId = env.MEMO_OUTBOX_CONTRACT_ID || cli(["contract", "alias", "show", env.MEMO_OUTBOX_ALIAS || "memo_outbox", "--network", network], "contract alias");
+  const networkPassphrase = env.NETWORK_PASSPHRASE || Networks.TESTNET;
+  const testnet = networkPassphrase === Networks.TESTNET;
+  const contractId =
+    env.MEMO_OUTBOX_CONTRACT_ID ||
+    tryCli(["contract", "alias", "show", env.MEMO_OUTBOX_ALIAS || "memo_outbox", "--network", network]) ||
+    (testnet ? TESTNET_DEFAULTS.contractId : null);
+  if (!contractId) throw new Error("MEMO_OUTBOX_CONTRACT_ID is required off Testnet (no CLI alias found)");
   if (!StrKey.isValidContract(contractId)) throw new Error("MEMO_OUTBOX_CONTRACT_ID is not a valid C... contract id");
   const startLedger = env.RELAY_START_LEDGER ? int(env, "RELAY_START_LEDGER", 0, 1) : undefined;
   return {
     network,
     rpcUrl: env.SOROBAN_RPC_URL || "https://soroban-testnet.stellar.org",
     horizonUrl: env.HORIZON_URL || "https://horizon-testnet.stellar.org",
-    networkPassphrase: env.NETWORK_PASSPHRASE || Networks.TESTNET,
+    networkPassphrase,
     contractId,
     safetyLedgers: int(env, "RELAYER_DEADLINE_SAFETY_LEDGERS", 6),
     port: int(env, "RELAY_PORT", 3001, 1),
@@ -83,6 +101,21 @@ export function loadRelayerKeypair(env: Env = process.env): Keypair {
   return loadKeypair(env, "RELAYER_SECRET_KEY", "RELAYER_IDENTITY", "memo-relayer");
 }
 
+/**
+ * Like loadRelayerKeypair, but returns null when no key is available, so the
+ * relay can start read-only (e.g. a fresh clone with no Stellar CLI identity).
+ * A key that IS provided but malformed is still an error.
+ */
+export function tryLoadRelayerKeypair(env: Env = process.env): { keypair: Keypair } | { keypair: null; reason: string } {
+  if (env.RELAY_READ_ONLY === "true") return { keypair: null, reason: "RELAY_READ_ONLY=true" };
+  if (env.RELAYER_SECRET_KEY) return { keypair: loadRelayerKeypair(env) };
+  try {
+    return { keypair: loadRelayerKeypair(env) };
+  } catch {
+    return { keypair: null, reason: "no relayer key (RELAYER_SECRET_KEY unset and no CLI identity)" };
+  }
+}
+
 export interface DemoConfig {
   enabled: boolean; // ENABLE_DEMO_TRIGGER=true AND Testnet passphrase
   cooldownMs: number;
@@ -101,14 +134,18 @@ function tryCli(args: string[]): string | null {
 
 /** Public demo settings. Never loads secrets; see loadDemoKeys. */
 export function loadDemoConfig(cfg: RelayConfig, env: Env = process.env): DemoConfig {
-  const enabled = env.ENABLE_DEMO_TRIGGER === "true" && cfg.networkPassphrase === Networks.TESTNET;
+  const testnet = cfg.networkPassphrase === Networks.TESTNET;
+  const enabled = env.ENABLE_DEMO_TRIGGER === "true" && testnet;
   const n = cfg.network;
+  // Public Testnet fallbacks apply only on Testnet AND only to the default contract.
+  const fallback = testnet && cfg.contractId === TESTNET_DEFAULTS.contractId;
   return {
     enabled,
     cooldownMs: int(env, "DEMO_COOLDOWN_MS", 15_000, 1000),
-    tokenId: env.XLM_SAC_ID || tryCli(["contract", "alias", "show", "memo_outbox_xlm_sac", "--network", n]),
-    smartAccountId: env.DEMO_SMART_ACCOUNT_ID || tryCli(["contract", "alias", "show", "demo_smart_account", "--network", n]),
-    cexDest: env.DEMO_CEX_DEST || tryCli(["keys", "address", "memo-cex-dest"]),
+    tokenId: env.XLM_SAC_ID || tryCli(["contract", "alias", "show", "memo_outbox_xlm_sac", "--network", n]) || (fallback ? TESTNET_DEFAULTS.xlmSacId : null),
+    smartAccountId:
+      env.DEMO_SMART_ACCOUNT_ID || tryCli(["contract", "alias", "show", "demo_smart_account", "--network", n]) || (fallback ? TESTNET_DEFAULTS.demoSmartAccountId : null),
+    cexDest: env.DEMO_CEX_DEST || tryCli(["keys", "address", "memo-cex-dest"]) || (fallback ? TESTNET_DEFAULTS.demoCexDest : null),
   };
 }
 

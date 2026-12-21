@@ -40,13 +40,19 @@ describe("SSR smoke render (catches runtime render errors without a browser)", (
     expect(html).toContain("Asset impersonator checker");
     expect(html).toContain("high");
     expect(html).toContain("Quarantined spam (3)");
+    expect(html).toContain("(3 days)");
+    expect(html).not.toContain("3.0 days");
+    expect(html).not.toContain("0.00 ms");
     expect(html).toContain("Safe / normal (2)");
   });
 
   it("Proofs tab: evidence table with all proof hashes", () => {
     const html = renderToString(<ProofsTab />);
     expect(html).toContain("Verified Testnet evidence");
-    expect(html).toContain("#3 Smart Account C… fulfilled");
+    expect(html).toContain("#3 Fulfilled (C… Smart Acct)");
+    expect(html).toContain("Smart Acct C…");
+    expect(html).toContain("Demo Trigger");
+    expect(html).toContain("whitespace-nowrap");
     expect(html).toContain("freighter#1794");
     expect(html).toContain("Honest trust model");
   });

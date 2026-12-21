@@ -46,6 +46,16 @@ describe("HTTP API", () => {
     expect(body.links.markFulfilled).toBe(`https://stellar.expert/explorer/testnet/tx/${"cd".repeat(32)}`);
   });
 
+  it("GET / is a friendly endpoint index (relayer mode)", async () => {
+    const r = await fetch(`${base()}/`);
+    expect(r.status).toBe(200);
+    const body = await r.json();
+    expect(body).toMatchObject({ name: "MemoOutbox relay", mode: "relayer" });
+    expect(body.endpoints.map((e: { path: string }) => e.path)).toEqual(
+      expect.arrayContaining(["/health", "/withdrawals", "/withdrawals/:id", "/demo/config", "/demo/withdraw", "/relay/:id"]),
+    );
+  });
+
   it("validates ids and 404s", async () => {
     expect((await fetch(`${base()}/withdrawals/abc`)).status).toBe(400);
     expect((await fetch(`${base()}/withdrawals/18446744073709551616`)).status).toBe(400);

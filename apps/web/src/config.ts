@@ -25,10 +25,13 @@ export const expertTx = (h: string) => `${EXPERT}/tx/${h}`;
 export const expertContract = (c: string) => `${EXPERT}/contract/${c}`;
 export const expertAccount = (g: string) => `${EXPERT}/account/${g}`;
 
+/** Flow labels, shown as colored pills in the Proofs tab. */
+export type ProofFlow = "Deploy" | "Happy G…" | "Refund" | "Smart Acct C…" | "Demo Trigger";
+
 export interface ProofTx {
   label: string;
   hash: string;
-  group: "Deploy" | "Happy path #1" | "Timeout #2" | "Smart account #3" | "1-click demo #4";
+  group: ProofFlow;
 }
 
 /** Every hash below was verified successful on Horizon. */
@@ -38,19 +41,20 @@ export const PROOF_TXS: ProofTx[] = [
   { group: "Deploy", label: "init", hash: "eb6d3f08d29a4dfc5abd38bf1d07110a6d9d983b1d25462b6d4783147fb9c41f" },
   { group: "Deploy", label: "register_token (XLM SAC)", hash: "9beeddc1307ae13f51e6f000545e3c14ee326b561cafc8298cc92281df016452" },
   { group: "Deploy", label: "SEP-29 manageData on memo-cex-dest", hash: "b48901730363086b39892badb251b4b0bc405ac7d30801b4d07ca8385ebb67bd" },
+  { group: "Deploy", label: "Upload demo_smart_account WASM", hash: "4f8f147898a34a45da00f5fa81d1416181ff52a5bfc3bde4a3e5137e1bf30cbe" },
   { group: "Deploy", label: "Deploy demo_smart_account (create)", hash: "64cba60921a04e6107c51ebfeacd2383c564f74f8c34be68cf801735716df1fc" },
   { group: "Deploy", label: "Fund smart account 20 XLM", hash: "cb1e961c987ee6d56fdbfe916a05c57661a90d00c6063a438d0cefef7c345aa2" },
-  { group: "Happy path #1", label: "create_withdrawal (5 XLM, Memo ID)", hash: "44d3863db5860191a9948ed409e7c14a3c4d6e50e1eaa2655ec2ec429f03db40" },
-  { group: "Happy path #1", label: "Classic payment, memo 987654321012345", hash: "37308cdb1c74f8fbd47b2ff36a993becb277aa272eb2283f47ab77f4542802b5" },
-  { group: "Happy path #1", label: "mark_fulfilled", hash: "92057b8151b287edf0bdecd2f35e7ca8c05fba4fd7d20dd75b317e147ea735cf" },
-  { group: "Timeout #2", label: "create_withdrawal (1 XLM)", hash: "92392d975586b569382dd6a93d376c69ab11f025c36c2b4ccf92f87285178a24" },
-  { group: "Timeout #2", label: "refund by 3rd party (memo-admin)", hash: "d3a33081f278172f6bbd64b0183c003b44362779059ed241f93562fd3ac2b30d" },
-  { group: "Smart account #3", label: "create_withdrawal from C… (2 XLM)", hash: "431e760b2c2595154d93ee34eb7763ee29fefaea3f14cafef088ed246afec8f9" },
-  { group: "Smart account #3", label: "Classic payment, memo \"smart-acct-demo\"", hash: "686fc9a8d6077ec9e55cfe2c92ee1b254ffac535d06da74ab520f99bf382c4df" },
-  { group: "Smart account #3", label: "mark_fulfilled", hash: "2aebdc98125abd792251f2c495cb468301355501f7a30174be466848149f0ee7" },
-  { group: "1-click demo #4", label: "POST /demo/withdraw → create from C… (1 XLM)", hash: "f1aee31d0b9dce0e2f439721efee6d41296bc480d2fca9ed759238e8eb96b1b3" },
-  { group: "1-click demo #4", label: "Classic payment, memo 424242", hash: "5f11a9443553b2b322e1058087c39a1ead6d33c5c01c436f35b8b87dc4ab9ee0" },
-  { group: "1-click demo #4", label: "mark_fulfilled", hash: "e09aec748d3727eeff726f380447907c661f2b9de4358e2f4c6bd24f6f9ea2dc" },
+  { group: "Happy G…", label: "#1 create_withdrawal (5 XLM, Memo ID)", hash: "44d3863db5860191a9948ed409e7c14a3c4d6e50e1eaa2655ec2ec429f03db40" },
+  { group: "Happy G…", label: "#1 Classic payment, memo 987654321012345", hash: "37308cdb1c74f8fbd47b2ff36a993becb277aa272eb2283f47ab77f4542802b5" },
+  { group: "Happy G…", label: "#1 mark_fulfilled", hash: "92057b8151b287edf0bdecd2f35e7ca8c05fba4fd7d20dd75b317e147ea735cf" },
+  { group: "Refund", label: "#2 create_withdrawal (1 XLM)", hash: "92392d975586b569382dd6a93d376c69ab11f025c36c2b4ccf92f87285178a24" },
+  { group: "Refund", label: "#2 refund by 3rd party (memo-admin)", hash: "d3a33081f278172f6bbd64b0183c003b44362779059ed241f93562fd3ac2b30d" },
+  { group: "Smart Acct C…", label: "#3 create_withdrawal from C… (2 XLM)", hash: "431e760b2c2595154d93ee34eb7763ee29fefaea3f14cafef088ed246afec8f9" },
+  { group: "Smart Acct C…", label: "#3 Classic payment, memo \"smart-acct-demo\"", hash: "686fc9a8d6077ec9e55cfe2c92ee1b254ffac535d06da74ab520f99bf382c4df" },
+  { group: "Smart Acct C…", label: "#3 mark_fulfilled", hash: "2aebdc98125abd792251f2c495cb468301355501f7a30174be466848149f0ee7" },
+  { group: "Demo Trigger", label: "#4 POST /demo/withdraw → create from C… (1 XLM)", hash: "f1aee31d0b9dce0e2f439721efee6d41296bc480d2fca9ed759238e8eb96b1b3" },
+  { group: "Demo Trigger", label: "#4 Classic payment, memo 424242", hash: "5f11a9443553b2b322e1058087c39a1ead6d33c5c01c436f35b8b87dc4ab9ee0" },
+  { group: "Demo Trigger", label: "#4 mark_fulfilled", hash: "e09aec748d3727eeff726f380447907c661f2b9de4358e2f4c6bd24f6f9ea2dc" },
 ];
 
 /** DEMO-ONLY placeholder issuers, derived from sha256("memo-outbox:demo:<name>"); owned by nobody. */

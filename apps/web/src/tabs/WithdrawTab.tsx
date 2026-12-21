@@ -13,7 +13,7 @@ import {
 } from "@memo-outbox/guard-sdk";
 import { Button, Card, CheckRow, Chip, ExtLink, Field, Mono, Pill, inputCls } from "../components/ui";
 import { HORIZON_URL, IDS, DEADLINE_OFFSET, expertTx } from "../config";
-import { fmtMs, memoTypeLabel, parseAmount, timeIt, type MemoUiKind } from "../lib/format";
+import { fmtMs, memoTypeLabel, parseAmount, routeLabel, timeIt, type MemoUiKind } from "../lib/format";
 import { horizonMemo, relay, type DemoConfig, type WithdrawalView } from "../lib/relay";
 
 const M_EXAMPLE = encodeMuxed(IDS.cexDest, 987654321012345n);
@@ -168,7 +168,7 @@ export function WithdrawTab({ demoCfg, wallet }: { demoCfg: DemoConfig | null; w
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* 1-click scenarios */}
       <div className="grid gap-3 md:grid-cols-3">
         {SCENARIOS.map((s) => (
@@ -176,17 +176,17 @@ export function WithdrawTab({ demoCfg, wallet }: { demoCfg: DemoConfig | null; w
             key={s.key}
             type="button"
             onClick={() => apply(s)}
-            className={`rounded-2xl border p-4 text-left transition ${scenario === s.key ? "border-emerald-500/60 bg-emerald-500/5" : "border-slate-800 bg-slate-900/60 hover:border-slate-600"}`}
+            className={`rounded-2xl border px-4 py-3 text-left transition ${scenario === s.key ? "border-emerald-500/60 bg-emerald-500/5" : "border-slate-800 bg-slate-900/60 hover:border-slate-600"}`}
           >
             <div className="text-sm font-semibold text-slate-100">{s.title}</div>
-            <p className="mt-1 text-xs leading-relaxed text-slate-400">{s.blurb}</p>
+            <p className="mt-1 text-xs leading-snug text-slate-400">{s.blurb}</p>
           </button>
         ))}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-5">
+      <div className="grid gap-4 lg:grid-cols-2">
         {/* Form */}
-        <Card className="lg:col-span-2" title="Withdrawal" subtitle={<>Sender: <Mono value={source} n={5} /> {wallet ? <Pill tone="sky">Freighter G…</Pill> : <Pill tone="violet">Demo smart account C…</Pill>}</>}>
+        <Card title="Withdrawal" subtitle={<>Sender: <Mono value={source} n={5} /> {wallet ? <Pill tone="sky">Freighter G…</Pill> : <Pill tone="violet">Demo smart account C…</Pill>}</>}>
           <div className="space-y-4">
             <Field
               label="Destination"
@@ -231,7 +231,6 @@ export function WithdrawTab({ demoCfg, wallet }: { demoCfg: DemoConfig | null; w
 
         {/* Receipt */}
         <Card
-          className="lg:col-span-3"
           title="Pre-sign receipt"
           subtitle="explainWithdrawal() from guard-sdk, running in your browser"
           right={<Pill tone="slate">{fmtMs(guardMs)}</Pill>}
@@ -240,7 +239,8 @@ export function WithdrawTab({ demoCfg, wallet }: { demoCfg: DemoConfig | null; w
             <Pill tone={r.verdict === "ok" ? "green" : r.verdict === "review" ? "amber" : "red"} dot>
               {r.verdict === "ok" ? "OK to sign" : r.verdict === "review" ? "Review" : "Blocked"}
             </Pill>
-            <Pill tone="sky">route: {r.route}</Pill>
+            <span className="text-sm text-slate-200">{routeLabel[r.route] ?? r.route}</span>
+            <code className="font-mono text-[11px] text-slate-500">{r.route}</code>
           </div>
           <p className="mt-3 text-sm text-slate-300">{summary(r)}</p>
           <ul className="mt-3 divide-y divide-slate-800/80">
@@ -266,7 +266,11 @@ export function WithdrawTab({ demoCfg, wallet }: { demoCfg: DemoConfig | null; w
                     Sign with Freighter (G… sender)
                   </Button>
                 )}
-                {!demoReady && !wallet && <p className="text-sm text-slate-400">Relay demo trigger is offline. The guard still runs locally. Connect Freighter or start the relay with ENABLE_DEMO_TRIGGER=true.</p>}
+                {!demoReady && !wallet && (
+                  <p className="text-sm text-slate-400">
+                    Live sending is off{demoCfg?.reason ? ` (${demoCfg.reason})` : demoCfg ? "" : " (relay offline)"}. The guard above still runs locally. Connect Freighter, or run <code className="font-mono text-slate-300">npm run demo</code> with the Testnet demo identities.
+                  </p>
+                )}
               </div>
             ) : (
               <div className="rounded-lg bg-sky-500/10 p-3 text-sm text-sky-200 ring-1 ring-sky-500/30">

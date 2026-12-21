@@ -6,7 +6,7 @@
  * This is a single-process relayer. Run exactly one instance per relayer
  * account: all its transactions share one sequence number.
  */
-import { loadConfig, loadDemoConfig, loadDemoKeys, loadRelayerKeypair } from "./config.js";
+import { loadConfig, loadDemoConfig, loadDemoKeys, tryLoadRelayerKeypair } from "./config.js";
 import { StellarChain } from "./chain.js";
 import { FileStateStore } from "./state.js";
 import { Relayer } from "./relayer.js";
@@ -22,53 +22,72 @@ function log(msg: string, extra?: Record<string, unknown>) {
 
 async function main() {
   const cfg = loadConfig();
-  const keypair = loadRelayerKeypair();
-  const chain = new StellarChain({ ...cfg, keypair });
+  const key = tryLoadRelayerKeypair();
+  const readOnlyReason = key.keypair ? undefined : key.reason;
+  const chain = new StellarChain({ ...cfg, ...(key.keypair ? { keypair: key.keypair } : {}) });
   const base = expertBase(cfg.networkPassphrase);
 
-  // Fail fast if the relayer key does not match the contract's configured relayer.
   const contractCfg = await chain.getContractConfig();
-  if (contractCfg.relayer !== chain.publicKey) {
+  // A key that was provided but is not the contract's relayer is a misconfiguration: fail fast.
+  if (key.keypair && contractCfg.relayer !== chain.publicKey) {
     throw new Error(`relayer key ${chain.publicKey} is not the contract's relayer (${contractCfg.relayer})`);
   }
 
   const store = new FileStateStore(cfg.statePath);
-  const relayer = new Relayer(chain, store, { safetyLedgers: cfg.safetyLedgers, log });
-  const poller = new EventPoller(chain.rpc, store, relayer, {
-    contractId: cfg.contractId,
-    intervalMs: cfg.pollIntervalMs,
-    initialLookback: cfg.initialLookback,
-    ...(cfg.startLedger !== undefined ? { startLedger: cfg.startLedger } : {}),
-    log,
-  });
+  let relayer: Relayer | undefined;
+  let poller: EventPoller | undefined;
+  if (key.keypair) {
+    const r = new Relayer(chain, store, { safetyLedgers: cfg.safetyLedgers, log });
+    relayer = r;
+    poller = new EventPoller(chain.rpc, store, r, {
+      contractId: cfg.contractId,
+      intervalMs: cfg.pollIntervalMs,
+      initialLookback: cfg.initialLookback,
+      ...(cfg.startLedger !== undefined ? { startLedger: cfg.startLedger } : {}),
+      log,
+    });
+  } else {
+    log("read-only mode: on-chain reads only, nothing will be signed", { reason: readOnlyReason });
+  }
 
-  // Optional Testnet-only demo trigger. Keys load only when it is enabled.
+  // Optional Testnet-only demo trigger. Keys load only when it is enabled, and
+  // it also needs a relayer to fulfil what it creates.
   const demoCfg = loadDemoConfig(cfg);
   let demo: DemoService | undefined;
-  if (demoCfg.enabled) {
-    if (!demoCfg.tokenId) throw new Error("demo enabled but XLM SAC id unknown (set XLM_SAC_ID)");
-    const { feePayer, owner } = loadDemoKeys();
-    const submitter = new WithdrawalSubmitter({
-      rpc: chain.rpc,
-      networkPassphrase: cfg.networkPassphrase,
-      contractId: cfg.contractId,
-      tokenId: demoCfg.tokenId,
-      feePayer,
-      ...(owner && demoCfg.smartAccountId ? { smartAccount: { id: demoCfg.smartAccountId, owner } } : {}),
-    });
-    demo = new DemoService({
-      enabled: true,
-      networkPassphrase: cfg.networkPassphrase,
-      submitter,
-      cooldownMs: demoCfg.cooldownMs,
-      links: (h) => txLink(base, h)!,
-      // Kick the relayer right away instead of waiting for the next poll.
-      onCreated: (id) => {
-        store.upsert(id, { status: "seen" });
-        void relayer.process(id);
-      },
-    });
-    log("demo trigger enabled", { sender: submitter.senderAddress, senderKind: submitter.senderKind, cooldownMs: demoCfg.cooldownMs });
+  let demoDisabledReason: string | undefined;
+  if (!relayer) {
+    demoDisabledReason = "demo trigger needs a relayer key (relay is read-only)";
+  } else if (demoCfg.enabled && relayer) {
+    const r = relayer;
+    try {
+      if (!demoCfg.tokenId) throw new Error("XLM SAC id unknown (set XLM_SAC_ID)");
+      const { feePayer, owner } = loadDemoKeys();
+      const submitter = new WithdrawalSubmitter({
+        rpc: chain.rpc,
+        networkPassphrase: cfg.networkPassphrase,
+        contractId: cfg.contractId,
+        tokenId: demoCfg.tokenId,
+        feePayer,
+        ...(owner && demoCfg.smartAccountId ? { smartAccount: { id: demoCfg.smartAccountId, owner } } : {}),
+      });
+      demo = new DemoService({
+        enabled: true,
+        networkPassphrase: cfg.networkPassphrase,
+        submitter,
+        cooldownMs: demoCfg.cooldownMs,
+        links: (h) => txLink(base, h)!,
+        // Kick the relayer right away instead of waiting for the next poll.
+        onCreated: (id) => {
+          store.upsert(id, { status: "seen" });
+          void r.process(id);
+        },
+      });
+      log("demo trigger enabled", { sender: submitter.senderAddress, senderKind: submitter.senderKind, cooldownMs: demoCfg.cooldownMs });
+    } catch (e) {
+      // Error messages from config never contain key material.
+      demoDisabledReason = `demo trigger unavailable: ${(e as Error).message}`;
+      log("demo trigger disabled", { reason: demoDisabledReason });
+    }
   }
 
   const demoInfo: DemoPublicInfo = {
@@ -84,34 +103,41 @@ async function main() {
     {
       network: cfg.network,
       contractId: cfg.contractId,
-      relayerPublicKey: chain.publicKey,
+      relayerPublicKey: key.keypair ? chain.publicKey : null,
       safetyLedgers: cfg.safetyLedgers,
       expertBase: base,
       chain,
-      relayer,
+      ...(relayer ? { relayer } : {}),
+      ...(readOnlyReason ? { readOnlyReason } : {}),
       store,
       lastLedger: () => store.lastLedger(),
       ...(demo ? { demo } : {}),
+      ...(demoDisabledReason ? { demoDisabledReason } : {}),
       demoInfo,
     },
     cfg.port,
     log,
   );
+  server.on("error", (e: NodeJS.ErrnoException) => {
+    log("fatal", { error: e.code === "EADDRINUSE" ? `port ${cfg.port} is already in use (set RELAY_PORT)` : e.message });
+    process.exit(1);
+  });
 
   log("relay started", {
+    mode: relayer ? "relayer" : "readOnly",
     network: cfg.network,
     contractId: cfg.contractId,
-    relayer: chain.publicKey,
+    relayer: key.keypair ? chain.publicKey : null,
     port: cfg.port,
     safetyLedgers: cfg.safetyLedgers,
     statePath: cfg.statePath,
     demo: demo ? "enabled" : "disabled",
   });
-  poller.start();
+  poller?.start();
 
   const shutdown = () => {
     log("shutting down");
-    poller.stop();
+    poller?.stop();
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(0), 3000).unref();
   };

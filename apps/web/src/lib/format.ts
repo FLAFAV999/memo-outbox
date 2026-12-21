@@ -52,4 +52,16 @@ export function timeIt<T>(fn: () => T): { value: T; ms: number } {
   return { value, ms: performance.now() - t0 };
 }
 
-export const fmtMs = (ms: number) => (ms < 1 ? `${ms.toFixed(2)} ms` : `${ms.toFixed(1)} ms`);
+/** Durations for guard timings: sub-0.1 ms reads as "< 0.1 ms", never a misleading "0.00 ms". */
+export const fmtMs = (ms: number) => (ms < 0.1 ? "< 0.1 ms" : ms < 10 ? `${ms.toFixed(1)} ms` : `${Math.round(ms)} ms`);
+
+/** Tidies guard-sdk reason text for display: "3.0 days" → "3 days", "1.0 days" → "1 day". */
+export const cleanReason = (s: string) =>
+  s.replace(/\b(\d+)\.0 days\b/g, (_m, n: string) => (n === "1" ? "1 day" : `${n} days`)).replace(/\b1 days\b/g, "1 day");
+
+/** Human label for an explainWithdrawal() route code. */
+export const routeLabel: Record<string, string> = {
+  memo_outbox_relay: "MemoOutbox escrow → relayer pays with memo",
+  direct_transfer: "Direct transfer (no memo needed)",
+  classic_payment: "Classic payment with memo",
+};

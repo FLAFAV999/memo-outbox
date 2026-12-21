@@ -88,7 +88,11 @@ export default function App() {
           </div>
           <div className="flex items-center gap-3">
             {health ? (
-              <Pill tone="green" dot>Relay online{health.lastLedger ? ` · ledger ${health.lastLedger}` : ""}</Pill>
+              health.mode === "readOnly" ? (
+                <Pill tone="sky" dot>Relay online · read-only</Pill>
+              ) : (
+                <Pill tone="green" dot>Relay online{health.lastLedger ? ` · ledger ${health.lastLedger}` : ""}</Pill>
+              )
             ) : (
               <Pill tone="amber" dot>Offline: local guard mode</Pill>
             )}
@@ -109,10 +113,12 @@ export default function App() {
         </nav>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-6">
-        <p className="mb-6 max-w-3xl text-sm text-slate-400">
-          Smart accounts (<code className="font-mono text-slate-300">C…</code>) can't attach Classic memos, so exchange deposits go missing. MemoOutbox escrows on Soroban, a relayer pays the exchange <em>with</em> your memo, and ClearShield checks every withdrawal in 0 ms, with no blind 30-second timer.
-        </p>
+      <main className="mx-auto max-w-6xl px-4 py-4">
+        {tab === "withdraw" && (
+          <p className="mb-4 text-sm text-slate-400">
+            Smart accounts (<code className="font-mono text-slate-300">C…</code>) can't attach Classic memos. MemoOutbox escrows on Soroban and a relayer pays the exchange <em>with</em> your memo, after a local ClearShield check.
+          </p>
+        )}
         {tab === "withdraw" && <WithdrawTab demoCfg={demo} wallet={wallet} />}
         {tab === "shield" && <ClearShieldTab />}
         {tab === "proofs" && <ProofsTab />}

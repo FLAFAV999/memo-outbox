@@ -12,6 +12,10 @@
     "node": ">=22.12.0"
   },
   "scripts": {
+    "demo": "node scripts/demo.mjs",
+    "build:js": "npm run build -w @memo-outbox/guard-sdk && npm run build -w @memo-outbox/relay && npm run build -w @memo-outbox/web",
+    "test:js": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present && cargo test",
     "build": "npm run build -w @memo-outbox/guard-sdk && npm run build -w @memo-outbox/relay && npm run build -w @memo-outbox/web && stellar contract build"
   },
