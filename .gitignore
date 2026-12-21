@@ -1,0 +1,21 @@
+# Secrets: never commit
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+.stellar/
+
+# Rust / Soroban
+target/
+**/test_snapshots/
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+
+# Local editor / agent settings
+.claude/settings.local.json
+.DS_Store

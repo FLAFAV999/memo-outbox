@@ -1,0 +1,17 @@
+{
+  "name": "memo-outbox",
+  "private": true,
+  "version": "0.1.0",
+  "description": "MemoOutbox: Soroban memo relay + ClearShield pre-flight guard (Stellar Hacks: Full Orbit)",
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "test": "npm run test --workspaces --if-present && cargo test",
+    "build": "npm run build --workspaces --if-present && stellar contract build"
+  }
+}
