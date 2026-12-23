@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Card, Chip, ExtLink, Mono, Pill, inputCls } from "../components/ui";
+import { Button, Card, Chip, EmptyState, ExtLink, Mono, Pill, Skeleton, Spinner, inputCls } from "../components/ui";
 import { IDS, PROOF_TXS, expertAccount, expertContract, expertTx, type ProofFlow } from "../config";
 import { stroopsToXlm } from "../lib/format";
 import { horizonMemo, relay, type WithdrawalView } from "../lib/relay";
@@ -61,12 +61,31 @@ function LookupCard() {
         ))}
         <div className="flex shrink-0 items-center gap-2">
           <input className={`${inputCls.replace("w-full ", "")} w-24`} value={id} onChange={(e) => setId(e.target.value)} inputMode="numeric" aria-label="Withdrawal id" />
-          <Button tone="ghost" onClick={() => void load(id)} disabled={loading}>{loading ? "…" : "Look up"}</Button>
+          <Button tone="ghost" onClick={() => void load(id)} disabled={loading}>
+            {loading && <Spinner />}
+            Look up
+          </Button>
         </div>
       </div>
-      {err && <p className="mt-3 text-sm text-amber-300">{err}</p>}
+      <div aria-live="polite" aria-busy={loading}>
+      {err && <p role="alert" className="mt-4 rounded-lg bg-amber-500/[0.07] px-3 py-2 text-sm text-amber-200 ring-1 ring-inset ring-amber-500/25">{err}</p>}
+      {loading && (
+        <div className="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2">
+          {Array.from({ length: 8 }, (_, i) => (
+            <div key={i} className="flex items-center justify-between gap-3 border-b border-slate-800/70 py-1.5">
+              <Skeleton className="h-3 w-20" />
+              <Skeleton className="h-3 w-28" />
+            </div>
+          ))}
+        </div>
+      )}
+      {!loading && !err && !w && (
+        <div className="mt-4">
+          <EmptyState title="No withdrawal loaded yet">Pick #1, #2 or #3 above, or enter an id, to read its record live from the Testnet contract.</EmptyState>
+        </div>
+      )}
       {w && (
-        <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+        <dl className="mt-4 grid gap-x-8 gap-y-1 text-sm sm:grid-cols-2">
           <Row k="Status"><Pill tone={w.status === "Fulfilled" ? "green" : w.status === "Refunded" ? "amber" : "sky"} dot>{w.status}</Pill></Row>
           <Row k="Amount"><span className="font-mono">{stroopsToXlm(w.amount)} XLM</span></Row>
           <Row k="Sender"><Mono value={w.sender} n={6} /> {w.sender.startsWith("C") && <Pill tone="violet">smart account</Pill>}</Row>
@@ -75,22 +94,23 @@ function LookupCard() {
           <Row k="Memo (Horizon)"><span className="font-mono">{memo ?? "—"}</span></Row>
           <Row k="Deadline ledger"><span className="font-mono">{w.deadlineLedger}</span></Row>
           <Row k="classic_tx_hash">{w.classicTxHash ? <Mono value={w.classicTxHash} n={8} /> : <span className="text-slate-500">none (not paid)</span>}</Row>
-          <div className="col-span-full flex flex-wrap gap-4 pt-2">
+          <div className="col-span-full flex flex-wrap gap-4 pt-3">
             {view.links.classicPayment && <ExtLink href={view.links.classicPayment}>Classic payment</ExtLink>}
             {view.links.markFulfilled && <ExtLink href={view.links.markFulfilled}>mark_fulfilled</ExtLink>}
             <ExtLink href={view.links.contract}>MemoOutbox contract</ExtLink>
           </div>
         </dl>
       )}
+      </div>
     </Card>
   );
 }
 
 function Row({ k, children }: { k: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-slate-800/70 py-1.5">
-      <dt className="text-xs text-slate-500">{k}</dt>
-      <dd className="flex items-center gap-2 text-right">{children}</dd>
+    <div className="flex min-w-0 items-center justify-between gap-3 border-b border-slate-800/70 py-2">
+      <dt className="shrink-0 text-xs text-slate-500">{k}</dt>
+      <dd className="flex min-w-0 items-center justify-end gap-2 text-right tabular-nums">{children}</dd>
     </div>
   );
 }
@@ -135,15 +155,19 @@ function EvidenceCard() {
       </div>
       <div className="mt-4 overflow-x-auto">
         <table className="w-full text-left text-sm">
-          <thead className="text-xs text-slate-500">
-            <tr><th className="py-2 pr-3 font-medium">Flow</th><th className="py-2 pr-3 font-medium">Step</th><th className="py-2 font-medium">Tx</th></tr>
+          <thead className="text-[11px] uppercase tracking-[0.08em] text-slate-500">
+            <tr>
+              <th scope="col" className="py-2 pr-3 font-semibold">Flow</th>
+              <th scope="col" className="py-2 pr-3 font-semibold">Step</th>
+              <th scope="col" className="py-2 font-semibold">Tx</th>
+            </tr>
           </thead>
           <tbody>
             {PROOF_TXS.map((t) => (
-              <tr key={t.hash} className="border-t border-slate-800/70">
+              <tr key={t.hash} className="border-t border-slate-800/70 transition-colors hover:bg-white/[0.02]">
                 <td className="py-1.5 pr-3 whitespace-nowrap"><Pill tone={FLOW_TONE[t.group]}>{t.group}</Pill></td>
                 <td className="py-1.5 pr-3 text-slate-200">{t.label}</td>
-                <td className="py-1.5 whitespace-nowrap"><a href={expertTx(t.hash)} target="_blank" rel="noreferrer" className="font-mono text-xs text-sky-300 hover:underline">{t.hash.slice(0, 10)}…{t.hash.slice(-6)} ↗</a></td>
+                <td className="py-1.5 whitespace-nowrap"><a href={expertTx(t.hash)} target="_blank" rel="noreferrer" className="font-mono text-xs text-sky-300 underline-offset-2 hover:text-sky-200 hover:underline">{t.hash.slice(0, 10)}…{t.hash.slice(-6)} <span aria-hidden="true">↗</span><span className="sr-only"> (opens Stellar Expert in a new tab)</span></a></td>
               </tr>
             ))}
           </tbody>
@@ -168,7 +192,7 @@ function WhyCard() {
         <li>• <strong>Users dislike blind delays:</strong> Play Store feedback with 👍100 against a 30-second anti-scam timer, and 👍19 asking for better history and memo handling.</li>
         <li>• Stellar Stack Exchange questions <ExtLink href="https://stellar.stackexchange.com/questions/6436">#6436</ExtLink> and <ExtLink href="https://stellar.stackexchange.com/questions/6434">#6434</ExtLink>.</li>
       </ul>
-      <div className="mt-4 text-xs font-semibold text-slate-400">Open GitHub issues (titles verified)</div>
+      <div className="mt-5 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">Open GitHub issues (titles verified)</div>
       <ul className="mt-2 space-y-1.5 text-sm">
         {gh.map((g) => (
           <li key={g.ref}><ExtLink href={g.url}>{g.ref}</ExtLink> <span className="text-slate-400">· {g.title}</span></li>
@@ -208,7 +232,7 @@ function TrustCard() {
     <Card title="Honest trust model" subtitle="What is real, what is local, what is next">
       <div className="space-y-3">
         {cols.map((c) => (
-          <div key={c.title} className="rounded-xl bg-slate-950/60 p-3 ring-1 ring-slate-800">
+          <div key={c.title} className="rounded-lg bg-slate-950/60 p-3 ring-1 ring-inset ring-slate-800">
             <Pill tone={c.tone} dot>{c.title}</Pill>
             <ul className="mt-2 space-y-1 text-sm text-slate-300">
               {c.items.map((i) => <li key={i}>• {i}</li>)}

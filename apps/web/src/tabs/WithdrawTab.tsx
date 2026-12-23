@@ -11,7 +11,7 @@ import {
   decodeMuxedContract,
   type Sep29Result,
 } from "@memo-outbox/guard-sdk";
-import { Button, Card, CheckRow, Chip, ExtLink, Field, Mono, Pill, inputCls } from "../components/ui";
+import { Button, Card, CheckRow, Chip, ExtLink, Field, Mono, Pill, SectionLabel, Spinner, inputCls } from "../components/ui";
 import { HORIZON_URL, IDS, DEADLINE_OFFSET, expertTx } from "../config";
 import { fmtMs, memoTypeLabel, parseAmount, routeLabel, timeIt, type MemoUiKind } from "../lib/format";
 import { horizonMemo, relay, type DemoConfig, type WithdrawalView } from "../lib/relay";
@@ -176,9 +176,13 @@ export function WithdrawTab({ demoCfg, wallet }: { demoCfg: DemoConfig | null; w
             key={s.key}
             type="button"
             onClick={() => apply(s)}
-            className={`rounded-2xl border px-4 py-3 text-left transition ${scenario === s.key ? "border-emerald-500/60 bg-emerald-500/5" : "border-slate-800 bg-slate-900/60 hover:border-slate-600"}`}
+            aria-pressed={scenario === s.key}
+            className={`group rounded-xl border px-4 py-3 text-left transition-colors duration-150 ${scenario === s.key ? "border-emerald-500/50 bg-emerald-500/[0.06]" : "border-slate-800 bg-slate-900/50 hover:border-slate-700 hover:bg-slate-900"}`}
           >
-            <div className="text-sm font-semibold text-slate-100">{s.title}</div>
+            <div className="flex items-start justify-between gap-2">
+              <div className="text-sm font-semibold text-slate-100">{s.title}</div>
+              <span aria-hidden="true" className={`mt-1 h-2 w-2 shrink-0 rounded-full transition-colors ${scenario === s.key ? "bg-emerald-400" : "bg-slate-700 group-hover:bg-slate-600"}`} />
+            </div>
             <p className="mt-1 text-xs leading-snug text-slate-400">{s.blurb}</p>
           </button>
         ))}
@@ -201,21 +205,28 @@ export function WithdrawTab({ demoCfg, wallet }: { demoCfg: DemoConfig | null; w
               <input className={inputCls} value={dest} onChange={(e) => setDest(e.target.value)} placeholder="G… / M… / C… / W…" spellCheck={false} />
             </Field>
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-slate-500">SEP-29:</span>
+              <span className="font-medium text-slate-500">SEP-29</span>
               {sep29.phase === "idle" && <Pill>n/a for this address type</Pill>}
-              {sep29.phase === "checking" && <Pill tone="sky">checking Horizon…</Pill>}
+              {sep29.phase === "checking" && (
+                <Pill tone="sky">
+                  <Spinner className="h-3 w-3" /> checking Horizon…
+                </Pill>
+              )}
               {sep29.phase === "done" && sep29.result.status === "required" && <Pill tone="amber" dot>memo required (config.memo_required = "MQ==")</Pill>}
               {sep29.phase === "done" && sep29.result.status === "not_required" && <Pill tone="green">memo not required</Pill>}
               {sep29.phase === "done" && sep29.result.status === "account_not_found" && <Pill tone="amber">account not found</Pill>}
               {sep29.phase === "done" && sep29.result.status === "unknown" && <Pill tone="amber">unknown: fail-safe, treat as required</Pill>}
             </div>
 
-            <div className="grid grid-cols-5 gap-1 rounded-lg bg-slate-950 p-1 ring-1 ring-slate-800">
+            <div>
+              <SectionLabel>Memo type</SectionLabel>
+            <div role="group" aria-label="Memo type" className="mt-1.5 grid grid-cols-5 gap-1 rounded-lg bg-slate-950 p-1 ring-1 ring-inset ring-slate-800">
               {(Object.keys(memoTypeLabel) as MemoUiKind[]).map((k) => (
-                <button key={k} type="button" onClick={() => setMemoKind(k)} className={`rounded-md py-1.5 text-xs font-medium ${memoKind === k ? "bg-slate-700 text-white" : "text-slate-400 hover:text-slate-200"}`}>
+                <button key={k} type="button" onClick={() => setMemoKind(k)} aria-pressed={memoKind === k} className={`rounded-md py-1.5 text-xs font-medium transition-colors duration-150 ${memoKind === k ? "bg-slate-800 text-slate-50 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)]" : "text-slate-400 hover:text-slate-200"}`}>
                   {memoTypeLabel[k]}
                 </button>
               ))}
+            </div>
             </div>
             {memoKind !== "none" && (
               <Field label={`Memo (${memoTypeLabel[memoKind]})`} hint={<span className="font-mono">{memoInfo}</span>}>
@@ -235,15 +246,23 @@ export function WithdrawTab({ demoCfg, wallet }: { demoCfg: DemoConfig | null; w
           subtitle="explainWithdrawal() from guard-sdk, running in your browser"
           right={<Pill tone="slate">{fmtMs(guardMs)}</Pill>}
         >
-          <div className="flex flex-wrap items-center gap-2">
-            <Pill tone={r.verdict === "ok" ? "green" : r.verdict === "review" ? "amber" : "red"} dot>
-              {r.verdict === "ok" ? "OK to sign" : r.verdict === "review" ? "Review" : "Blocked"}
-            </Pill>
-            <span className="text-sm text-slate-200">{routeLabel[r.route] ?? r.route}</span>
-            <code className="font-mono text-[11px] text-slate-500">{r.route}</code>
+          <div className={`rounded-lg border-l-2 px-3 py-2.5 ${VERDICT_STYLE[r.verdict]}`}>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="flex items-center gap-2 text-base font-semibold tracking-tight">
+                <span aria-hidden="true" className="flex h-5 w-5 items-center justify-center rounded-full bg-current/15 text-[11px]">
+                  {r.verdict === "ok" ? "✓" : r.verdict === "review" ? "!" : "✕"}
+                </span>
+                {r.verdict === "ok" ? "OK to sign" : r.verdict === "review" ? "Review" : "Blocked"}
+              </span>
+              <span className="text-sm text-slate-200">{routeLabel[r.route] ?? r.route}</span>
+              <code className="font-mono text-[11px] text-slate-500">{r.route}</code>
+            </div>
+            <p className="mt-1.5 text-sm leading-relaxed text-slate-300">{summary(r)}</p>
           </div>
-          <p className="mt-3 text-sm text-slate-300">{summary(r)}</p>
-          <ul className="mt-3 divide-y divide-slate-800/80">
+          <div className="mt-4">
+            <SectionLabel>Checks</SectionLabel>
+          </div>
+          <ul className="mt-1 divide-y divide-slate-800/70">
             {r.checks.map((c) => (
               <CheckRow key={c.id} status={c.status} label={c.id} message={c.message} />
             ))}
@@ -258,7 +277,13 @@ export function WithdrawTab({ demoCfg, wallet }: { demoCfg: DemoConfig | null; w
               <div className="flex flex-wrap gap-2">
                 {demoReady && (
                   <Button onClick={sendDemo} disabled={sendDisabled}>
-                    {submitting ? "Submitting…" : `Send via Demo Smart Account (C…) · Live Testnet`}
+                    {submitting ? (
+                      <>
+                        <Spinner /> Submitting…
+                      </>
+                    ) : (
+                      "Send via Demo Smart Account (C…) · Live Testnet"
+                    )}
                   </Button>
                 )}
                 {wallet && (
@@ -286,13 +311,13 @@ export function WithdrawTab({ demoCfg, wallet }: { demoCfg: DemoConfig | null; w
               </p>
             )}
             {amt.ok && amt.stroops > 20_000_000n && demoReady && !wallet && <p className="text-xs text-amber-300">Demo mode is capped at 2 XLM.</p>}
-            {error && <p className="text-sm text-rose-300">✕ {error}</p>}
+            {error && <p role="alert" className="text-sm text-rose-300">✕ {error}</p>}
           </div>
 
-          <button type="button" onClick={() => setShowJson((v) => !v)} className="mt-4 text-xs font-medium text-slate-400 hover:text-slate-200">
+          <button type="button" onClick={() => setShowJson((v) => !v)} aria-expanded={showJson} className="mt-4 text-xs font-medium text-slate-400 transition-colors hover:text-slate-200">
             {showJson ? "▾" : "▸"} JSON (AI-agent friendly)
           </button>
-          {showJson && <pre className="mt-2 max-h-72 overflow-auto rounded-lg bg-slate-950 p-3 font-mono text-[11px] leading-relaxed text-slate-300 ring-1 ring-slate-800">{JSON.stringify(r, null, 2)}</pre>}
+          {showJson && <pre className="mt-2 max-h-72 overflow-auto rounded-lg bg-slate-950 p-3 font-mono text-[11px] leading-relaxed text-slate-300 ring-1 ring-inset ring-slate-800">{JSON.stringify(r, null, 2)}</pre>}
         </Card>
       </div>
 
@@ -302,6 +327,12 @@ export function WithdrawTab({ demoCfg, wallet }: { demoCfg: DemoConfig | null; w
     </div>
   );
 }
+
+const VERDICT_STYLE = {
+  ok: "border-emerald-400 bg-emerald-500/[0.07] text-emerald-300",
+  review: "border-amber-400 bg-amber-500/[0.07] text-amber-300",
+  block: "border-rose-400 bg-rose-500/[0.08] text-rose-300",
+} as const;
 
 function summary(r: ReturnType<typeof explainWithdrawal>["json"]): string {
   const memo = r.memo.type === "none" ? "no memo" : `${r.memo.type.toUpperCase()} memo ${r.memo.value ?? ""}`;
@@ -371,7 +402,9 @@ function Timeline({ run, expectedMemo }: { run: { id: string; createTxHash: stri
           <ExtLink href={expertTx(classic)}>payment tx</ExtLink>
         </span>
       ) : (
-        <span className="text-xs text-slate-500">waiting for relayer…</span>
+        <span className="flex items-center gap-2 text-xs text-slate-500">
+          <Spinner className="h-3 w-3" /> waiting for relayer…
+        </span>
       ),
     },
     {
@@ -384,23 +417,40 @@ function Timeline({ run, expectedMemo }: { run: { id: string; createTxHash: stri
       ) : fulfilled ? (
         <span className="text-xs text-slate-400">on-chain status: Fulfilled</span>
       ) : (
-        <span className="text-xs text-slate-500">pending…</span>
+        <span className="flex items-center gap-2 text-xs text-slate-500">
+          {classic && <Spinner className="h-3 w-3" />} pending…
+        </span>
       ),
     },
   ];
 
   return (
     <Card title={`Live timeline · withdrawal #${run.id}`} subtitle={run.deadlineLedger ? `Refund-safe: deadline ledger ${run.deadlineLedger}` : "Polling relay every 2 s"} right={<Pill tone={fulfilled ? "green" : "sky"} dot>{view?.onChain?.status ?? "submitted"}</Pill>}>
-      <ol className="space-y-4">
-        {steps.map((s, i) => (
-          <li key={i} className="flex gap-3">
-            <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${s.done ? "bg-emerald-500 text-slate-950" : "bg-slate-800 text-slate-400"}`}>{s.done ? "✓" : i + 1}</span>
-            <div>
-              <div className={`text-sm font-medium ${s.done ? "text-slate-100" : "text-slate-400"}`}>{s.title}</div>
-              <div className="mt-0.5">{s.body}</div>
-            </div>
-          </li>
-        ))}
+      <p className="sr-only" aria-live="polite">
+        {`Withdrawal ${run.id}: ${view?.onChain?.status ?? "submitted"}${classic ? ", Classic payment sent" : ""}`}
+      </p>
+      <ol>
+        {steps.map((s, i) => {
+          const current = !s.done && steps.slice(0, i).every((p) => p.done);
+          const last = i === steps.length - 1;
+          return (
+            <li key={i} className="relative flex gap-3 pb-5 last:pb-0" aria-current={current ? "step" : undefined}>
+              {!last && <span aria-hidden="true" className={`absolute left-3 top-7 bottom-1 w-px -translate-x-1/2 ${s.done ? "bg-emerald-500/50" : "bg-slate-800"}`} />}
+              <span
+                aria-hidden="true"
+                className={`relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                  s.done ? "bg-emerald-500 text-slate-950" : current ? "bg-slate-950 text-sky-300 ring-2 ring-sky-400/60 motion-safe:animate-pulse" : "bg-slate-900 text-slate-500 ring-1 ring-slate-700"
+                }`}
+              >
+                {s.done ? "✓" : i + 1}
+              </span>
+              <div className="min-w-0 pt-0.5">
+                <div className={`text-sm font-medium ${s.done ? "text-slate-100" : current ? "text-slate-200" : "text-slate-500"}`}>{s.title}</div>
+                <div className="mt-1">{s.body}</div>
+              </div>
+            </li>
+          );
+        })}
       </ol>
       {err && <p className="mt-3 text-xs text-amber-300">Relay: {err}</p>}
     </Card>
@@ -426,14 +476,14 @@ function MatrixCard() {
   return (
     <Card title="Smart Destination Matrix" subtitle="Muxed addresses carry the sub-ID inside the address, so no memo is needed." right={<Pill tone="violet">Protocol 30 · CAP-84</Pill>}>
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="space-y-2 rounded-xl bg-slate-950/60 p-3 ring-1 ring-slate-800">
-          <div className="text-xs font-semibold text-slate-300">G… + memo ID → M… (SEP-23)</div>
+        <div className="space-y-2 rounded-lg bg-slate-950/60 p-3 ring-1 ring-inset ring-slate-800">
+          <div className="text-xs font-semibold text-slate-200">G… + memo ID → M… (SEP-23)</div>
           <input className={inputCls} value={g} onChange={(e) => setG(e.target.value)} spellCheck={false} />
           <input className={inputCls} value={gid} onChange={(e) => setGid(e.target.value)} placeholder="u64 id" />
           <Out v={m} />
         </div>
-        <div className="space-y-2 rounded-xl bg-slate-950/60 p-3 ring-1 ring-slate-800">
-          <div className="text-xs font-semibold text-slate-300">C… + sub-ID → W… (CAP-84 muxed contract)</div>
+        <div className="space-y-2 rounded-lg bg-slate-950/60 p-3 ring-1 ring-inset ring-slate-800">
+          <div className="text-xs font-semibold text-slate-200">C… + sub-ID → W… (CAP-84 muxed contract)</div>
           <input className={inputCls} value={c} onChange={(e) => setC(e.target.value)} spellCheck={false} />
           <input className={inputCls} value={cid} onChange={(e) => setCid(e.target.value)} placeholder="u64 id" />
           <Out v={w} />
@@ -463,5 +513,5 @@ function safe<T>(fn: () => T): { value: T } | { error: string } {
 }
 
 function Out({ v }: { v: { value: string } | { error: string } }) {
-  return "error" in v ? <p className="text-xs text-rose-300">{v.error}</p> : <div className="rounded-lg bg-slate-900 px-2 py-1.5"><Mono value={v.value} full /></div>;
+  return "error" in v ? <p className="text-xs text-rose-300">{v.error}</p> : <div className="rounded-md bg-slate-900 px-2.5 py-2 ring-1 ring-inset ring-slate-800"><Mono value={v.value} full /></div>;
 }

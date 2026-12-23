@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { scoreAssetRisk, detectAddressPoisoning, classifyClaimableSpam, resolveDestination, type AssetRiskInput, type ClaimableInput } from "@memo-outbox/guard-sdk";
-import { Button, Card, Chip, Field, Mono, Pill, inputCls, riskTone } from "../components/ui";
+import { Button, Card, Chip, Field, Mono, Pill, SectionLabel, Spinner, inputCls, riskTone } from "../components/ui";
 import { CIRCLE, DEMO_ISSUERS, HORIZON_URL, IDS } from "../config";
 import { cleanReason, diffAddress, fmtMs, makeLookalike, timeIt } from "../lib/format";
 
@@ -94,20 +94,21 @@ function AssetPanel() {
           </div>
         </div>
         <div>
-          <div className="flex items-end justify-between">
-            <div className="text-4xl font-bold tabular-nums text-slate-100">{risk.score}<span className="text-base font-medium text-slate-500">/100</span></div>
+          <SectionLabel>Risk score</SectionLabel>
+          <div className="mt-1 flex items-end justify-between">
+            <div className="text-4xl font-semibold tracking-tight tabular-nums text-slate-50">{risk.score}<span className="text-base font-medium text-slate-500">/100</span></div>
             <Pill tone={tone} dot>{risk.level}</Pill>
           </div>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-800">
-            <div className={`h-full ${bar} transition-all`} style={{ width: `${Math.max(3, risk.score)}%` }} />
+          <div role="meter" aria-label="Asset risk score" aria-valuemin={0} aria-valuemax={100} aria-valuenow={risk.score} aria-valuetext={`${risk.score} of 100, ${risk.level}`} className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-800">
+            <div className={`h-full origin-left rounded-full ${bar} transition-[width] duration-300`} style={{ width: `${Math.max(3, risk.score)}%` }} />
           </div>
-          <ul className="mt-3 space-y-1 text-sm text-slate-300">
+          <ul className="mt-4 space-y-1.5 text-sm leading-snug text-slate-300">
             {risk.reasons.map((x) => (
               <li key={x}>• {cleanReason(x)}</li>
             ))}
           </ul>
           {risk.level !== "safe" && (
-            <label className="mt-4 flex items-center gap-2 rounded-lg bg-slate-950/70 p-2.5 text-sm text-slate-300 ring-1 ring-slate-800">
+            <label className="mt-4 flex flex-wrap items-center gap-2 rounded-lg bg-slate-950/70 p-3 text-sm text-slate-300 ring-1 ring-inset ring-slate-800">
               <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} className="accent-amber-500" />
               I understand the risk. {ack ? <Pill tone="amber">acknowledged, no timer</Pill> : <span className="text-xs text-slate-500">(an informed choice, not a forced wait)</span>}
             </label>
@@ -129,8 +130,8 @@ function PoisoningPanel() {
   return (
     <Card title="2 · Address poisoning detector" subtitle="detectAddressPoisoning(): same first 4 + last 4 characters, different middle" right={<Pill>{fmtMs(ms)}</Pill>}>
       <div className="space-y-3">
-        <div className="text-xs text-slate-400">Saved recent address (memo-cex-dest):</div>
-        <div className="rounded-lg bg-slate-950 px-3 py-2"><Mono value={recent} full /></div>
+        <SectionLabel>Saved recent address (memo-cex-dest)</SectionLabel>
+        <div className="rounded-lg bg-slate-950 px-3 py-2 ring-1 ring-inset ring-slate-800"><Mono value={recent} full /></div>
         <div className="flex flex-wrap gap-2">
           <Chip onClick={() => setTarget(makeLookalike(recent))}>Paste poisoned lookalike</Chip>
           <Chip onClick={() => setTarget(recent)}>Paste the real address</Chip>
@@ -139,7 +140,7 @@ function PoisoningPanel() {
           <input className={inputCls} value={target} onChange={(e) => setTarget(e.target.value)} spellCheck={false} placeholder="G…" />
         </Field>
         {d && (
-          <div className="break-all rounded-lg bg-slate-950 px-3 py-2 font-mono text-xs leading-relaxed">
+          <div aria-label="Character comparison with the saved address" className="break-all rounded-lg bg-slate-950 px-3 py-2 font-mono text-xs leading-relaxed ring-1 ring-inset ring-slate-800">
             <span className={d.prefixMatch ? "rounded bg-emerald-500/20 text-emerald-200" : ""}>{d.prefix}</span>
             {d.chars.map((x, i) => (
               <span key={i} className={x.same ? "text-slate-400" : "text-rose-300 underline decoration-rose-500/60"}>{x.c}</span>
@@ -221,13 +222,16 @@ function SpamPanel() {
     <Card title="3 · Claimable balance spam inbox" subtitle="classifyClaimableSpam(): lure text, URLs, unverified or impersonated assets">
       <div className="mb-3 flex gap-2">
         <input className={inputCls} value={addr} onChange={(e) => setAddr(e.target.value)} placeholder="Inspect a live Testnet account (G…)" spellCheck={false} />
-        <Button tone="ghost" onClick={inspect} disabled={loading}>{loading ? "…" : "Inspect"}</Button>
+        <Button tone="ghost" onClick={inspect} disabled={loading}>
+          {loading && <Spinner />}
+          Inspect
+        </Button>
       </div>
       <div className="mb-3 flex items-center gap-2 text-xs text-slate-400">
-        {live ? <><Pill tone="sky">live Horizon Testnet · {live.length} balances</Pill><button type="button" className="underline" onClick={() => setLive(null)}>back to samples</button></> : <Pill>sample lures (inspired by real Stellar spam reports)</Pill>}
+        {live ? <><Pill tone="sky" dot>live Horizon Testnet · {live.length} balances</Pill><button type="button" className="underline underline-offset-2 transition-colors hover:text-slate-200" onClick={() => setLive(null)}>back to samples</button></> : <Pill>sample lures (inspired by real Stellar spam reports)</Pill>}
       </div>
-      {err && <p className="mb-2 text-xs text-rose-300">{err}</p>}
-      {live && live.length === 0 && <p className="mb-2 text-xs text-slate-400">No claimable balances for this account.</p>}
+      {err && <p role="alert" className="mb-3 text-xs text-rose-300">{err}</p>}
+      {live && live.length === 0 && <p className="mb-3 rounded-lg border border-dashed border-slate-800 px-3 py-3 text-center text-xs text-slate-400">No claimable balances for this account. Nothing to quarantine.</p>}
       <div className="grid gap-3 sm:grid-cols-2">
         <Bucket title={`Safe / normal (${safeList.length})`} tone="green" list={safeList} />
         <Bucket title={`Quarantined spam (${spam.length})`} tone="red" list={spam} />
@@ -238,11 +242,14 @@ function SpamPanel() {
 
 function Bucket({ title, tone, list }: { title: string; tone: "green" | "red"; list: { it: ClaimableInput & { id: string }; r: ReturnType<typeof classifyClaimableSpam> }[] }) {
   return (
-    <div className={`rounded-xl p-3 ring-1 ${tone === "green" ? "bg-emerald-500/5 ring-emerald-500/20" : "bg-rose-500/5 ring-rose-500/20"}`}>
-      <div className={`mb-2 text-xs font-semibold ${tone === "green" ? "text-emerald-300" : "text-rose-300"}`}>{title}</div>
+    <div className={`rounded-lg p-3 ring-1 ring-inset ${tone === "green" ? "bg-emerald-500/[0.04] ring-emerald-500/20" : "bg-rose-500/[0.04] ring-rose-500/20"}`}>
+      <div className={`mb-2 flex items-center gap-1.5 text-xs font-semibold ${tone === "green" ? "text-emerald-300" : "text-rose-300"}`}>
+        <span aria-hidden="true">{tone === "green" ? "✓" : "✕"}</span>
+        {title}
+      </div>
       <ul className="space-y-2">
         {list.map(({ it, r }) => (
-          <li key={it.id} className="rounded-lg bg-slate-950/70 p-2 text-xs">
+          <li key={it.id} className="rounded-md bg-slate-950/70 p-2.5 text-xs ring-1 ring-inset ring-white/[0.04]">
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono font-semibold text-slate-100">{it.amount ?? "?"} {it.assetCode}</span>
               <Pill tone={riskTone(r.level)}>{r.score}</Pill>
@@ -251,7 +258,7 @@ function Bucket({ title, tone, list }: { title: string; tone: "green" | "red"; l
             {r.spam && <div className="mt-1 text-rose-300/90">{r.reasons.slice(0, 2).join(" ")}</div>}
           </li>
         ))}
-        {list.length === 0 && <li className="text-xs text-slate-500">empty</li>}
+        {list.length === 0 && <li className="rounded-md border border-dashed border-slate-800 p-2.5 text-center text-xs text-slate-500">empty</li>}
       </ul>
     </div>
   );

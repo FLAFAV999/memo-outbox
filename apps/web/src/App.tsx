@@ -49,14 +49,14 @@ function WalletButton({ wallet, setWallet }: { wallet: string | null; setWallet:
     void import("./lib/wallet").then((w) => w.freighterAvailable()).then((ok) => setState(ok ? "ready" : "none"));
   }, []);
   if (wallet) return <Pill tone="sky" dot>Freighter {short(wallet, 4)}</Pill>;
-  if (state === "none") return <span className="hidden text-xs text-slate-500 sm:inline">No wallet extension detected. 1-click Demo Mode is ready.</span>;
+  if (state === "none") return <span className="hidden text-xs text-slate-500 md:inline">No wallet extension detected. 1-click Demo Mode is ready.</span>;
   if (state === "checking") return null;
   return (
     <span className="flex items-center gap-2">
       {err && <span className="text-xs text-rose-300">{err}</span>}
       <button
         type="button"
-        className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-100 hover:bg-slate-700"
+        className="inline-flex h-8 items-center rounded-lg bg-slate-800/80 px-3 text-xs font-semibold text-slate-100 ring-1 ring-inset ring-slate-700 transition-colors hover:bg-slate-700/80"
         onClick={() => {
           setErr(null);
           void import("./lib/wallet")
@@ -77,16 +77,22 @@ export default function App() {
   const { health, demo } = useRelay();
 
   return (
-    <div className="min-h-screen">
-      <header className="sticky top-0 z-10 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+    <div className="flex min-h-dvh flex-col">
+      <a href="#main" className="sr-only rounded-md bg-emerald-500 px-3 py-2 text-sm font-semibold text-slate-950 focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50">
+        Skip to content
+      </a>
+      <header className="sticky top-0 z-20 border-b border-slate-800 bg-slate-950/90 backdrop-blur supports-[backdrop-filter]:bg-slate-950/75">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
           <div className="flex items-center gap-3">
-            <span className="text-lg font-bold tracking-tight">
-              Memo<span className="text-emerald-400">Outbox</span>
-            </span>
-            <Pill tone="violet">Testnet · Protocol 30</Pill>
+            <h1 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight text-slate-50">
+              <BrandMark />
+              <span>
+                Memo<span className="text-emerald-400">Outbox</span>
+              </span>
+            </h1>
+            <Pill tone="slate">Testnet · Protocol 30</Pill>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             {health ? (
               health.mode === "readOnly" ? (
                 <Pill tone="sky" dot>Relay online · read-only</Pill>
@@ -99,13 +105,14 @@ export default function App() {
             <WalletButton wallet={wallet} setWallet={setWallet} />
           </div>
         </div>
-        <nav className="mx-auto flex max-w-6xl gap-1 px-4">
+        <nav aria-label="Sections" className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 [scrollbar-width:none]">
           {TABS.map((t) => (
             <button
               key={t.key}
               type="button"
               onClick={() => setTab(t.key)}
-              className={`border-b-2 px-3 py-2 text-sm font-medium transition ${tab === t.key ? "border-emerald-400 text-white" : "border-transparent text-slate-400 hover:text-slate-200"}`}
+              aria-current={tab === t.key ? "page" : undefined}
+              className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${tab === t.key ? "border-emerald-400 text-slate-50" : "border-transparent text-slate-400 hover:border-slate-700 hover:text-slate-200"}`}
             >
               {t.label}
             </button>
@@ -113,9 +120,9 @@ export default function App() {
         </nav>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-4">
+      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 focus:outline-none">
         {tab === "withdraw" && (
-          <p className="mb-4 text-sm text-slate-400">
+          <p className="mb-4 max-w-3xl text-sm leading-relaxed text-slate-400">
             Smart accounts (<code className="font-mono text-slate-300">C…</code>) can't attach Classic memos. MemoOutbox escrows on Soroban and a relayer pays the exchange <em>with</em> your memo, after a local ClearShield check.
           </p>
         )}
@@ -124,9 +131,19 @@ export default function App() {
         {tab === "proofs" && <ProofsTab />}
       </main>
 
-      <footer className="mx-auto max-w-6xl px-4 pb-10 pt-4 text-xs text-slate-600">
+      <footer className="mx-auto w-full max-w-6xl border-t border-slate-800/70 px-4 pb-8 pt-4 text-xs text-slate-500">
         Stellar Hacks: Full Orbit · Testnet only · demo_smart_account is unaudited demo code · No secrets in this bundle.
       </footer>
     </div>
+  );
+}
+
+/** Shield + check mark: the product is a pre-flight guard. Decorative next to the visible name. */
+function BrandMark() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 text-emerald-400" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.3 7.5 9.5 4.4-1.2 7.5-4.9 7.5-9.5V6L12 3Z" />
+      <path d="m8.75 12.25 2.25 2.25 4.25-4.5" />
+    </svg>
   );
 }

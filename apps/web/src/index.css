@@ -1,8 +1,71 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens: calm, high-contrast dark security tool.
+ * The `slate` scale is remapped to a cool-neutral charcoal (zinc-like) so the
+ * whole UI moves off the navy tint at once. 500 is lifted slightly so small
+ * secondary text stays >= 4.5:1 on the 950 canvas.
+ * Fonts: Inter / JetBrains Mono when installed, otherwise system fallbacks
+ * (no network font loading, so offline builds and privacy are unaffected).
+ */
 @theme {
-  --font-mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+  --font-sans: "Inter", "InterVariable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+  --color-slate-50: oklch(98.5% 0 0);
+  --color-slate-100: oklch(96.7% 0.002 286);
+  --color-slate-200: oklch(92% 0.004 286);
+  --color-slate-300: oklch(87.1% 0.006 286);
+  --color-slate-400: oklch(72% 0.012 286);
+  --color-slate-500: oklch(61% 0.014 286);
+  --color-slate-600: oklch(46% 0.014 286);
+  --color-slate-700: oklch(35% 0.010 286);
+  --color-slate-800: oklch(26.5% 0.006 286);
+  --color-slate-900: oklch(19.5% 0.005 286);
+  --color-slate-950: oklch(14.5% 0.004 286);
 }
 
-html { color-scheme: dark; }
-::selection { background: rgb(52 211 153 / 0.35); }
+html {
+  color-scheme: dark;
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
+  text-rendering: optimizeLegibility;
+}
+::selection {
+  background: rgb(52 211 153 / 0.35);
+}
+
+/* Addresses, hashes and ids wrap instead of overflowing on narrow screens. */
+code {
+  overflow-wrap: anywhere;
+  font-variant-ligatures: none;
+}
+
+/* Clickable things look clickable (Tailwind 4 preflight resets this). */
+button:not(:disabled),
+[role="button"],
+select,
+summary {
+  cursor: pointer;
+}
+
+/* One visible, consistent keyboard focus ring everywhere. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-emerald-400);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
