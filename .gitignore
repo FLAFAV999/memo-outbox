@@ -24,3 +24,7 @@ coverage/
 .relay-state.json
 .relay-state.json.tmp
 .claude/skills/
+pitch-audio/
+present.pptx
+SUBMISSION.md
+context.md

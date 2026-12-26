@@ -32,6 +32,8 @@ type Env = Record<string, string | undefined>;
 export const TESTNET_DEFAULTS = {
   contractId: "CDH3SMZRIUPR47BKLOIAMC65YYSMP72QH2AADE3MHB457XUQL4XUCLD3",
   xlmSacId: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  /** SAC of Circle's Testnet USDC (issuer GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5). */
+  usdcSacId: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
   demoSmartAccountId: "CCZRZDPEUNMEVYSZMLG2EKGSTMM5H6UAVZQY56IYPU2TEFWMFXVB53MP",
   demoCexDest: "GBVJDPXBQUENIO6AMPWB25T4LNSAPVFGHUKN2KITMRIUHMDPKAZ6BXHX",
 } as const;
@@ -120,6 +122,8 @@ export interface DemoConfig {
   enabled: boolean; // ENABLE_DEMO_TRIGGER=true AND Testnet passphrase
   cooldownMs: number;
   tokenId: string | null;
+  /** Optional second demo asset (USDC SAC). Null disables USDC in the demo trigger. */
+  usdcTokenId: string | null;
   smartAccountId: string | null;
   cexDest: string | null;
 }
@@ -143,6 +147,7 @@ export function loadDemoConfig(cfg: RelayConfig, env: Env = process.env): DemoCo
     enabled,
     cooldownMs: int(env, "DEMO_COOLDOWN_MS", 15_000, 1000),
     tokenId: env.XLM_SAC_ID || tryCli(["contract", "alias", "show", "memo_outbox_xlm_sac", "--network", n]) || (fallback ? TESTNET_DEFAULTS.xlmSacId : null),
+    usdcTokenId: env.USDC_SAC_ID || (fallback ? TESTNET_DEFAULTS.usdcSacId : null),
     smartAccountId:
       env.DEMO_SMART_ACCOUNT_ID || tryCli(["contract", "alias", "show", "demo_smart_account", "--network", n]) || (fallback ? TESTNET_DEFAULTS.demoSmartAccountId : null),
     cexDest: env.DEMO_CEX_DEST || tryCli(["keys", "address", "memo-cex-dest"]) || (fallback ? TESTNET_DEFAULTS.demoCexDest : null),

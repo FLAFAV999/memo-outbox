@@ -47,7 +47,7 @@ How strong each claim is:
 | Recipient address clarity when pasting (poisoning risk) | [stellar/freighter#3158](https://github.com/stellar/freighter/issues/3158) "Improve recipient address clarity when pasting a public key" | ✅ Verified open GitHub issue |
 | Scam / dApp-identity checks aren't enforced | [stellar/freighter-mobile#998](https://github.com/stellar/freighter-mobile/issues/998) "WalletConnect: unattested verifyContext.origin drives dApp identity; validation and isScam never read" | ✅ Verified open GitHub issue |
 | Smart accounts can't attach Classic memos | Protocol behaviour, demonstrated by our withdrawal **#3** below | ✅ Shown live on Testnet |
-| 253+ memo-related Discord threads; Play Store reviews (👍100 against a 30-s timer, 👍19 asking for better memo/history); the "Periquito" sweeper campaign | Team research notes, Dec 2026 | ⚠️ Not independently re-verified |
+| 253+ memo-related Discord threads; Play Store reviews (100 against a 30-s timer, 19 asking for better memo/history); the "Periquito" sweeper campaign | Team research notes, Dec 2026 | ⚠️ Not independently re-verified |
 | Stellar Stack Exchange [#6436](https://stellar.stackexchange.com/questions/6436), [#6434](https://stellar.stackexchange.com/questions/6434) | Team research notes | ⚠️ Unverified: automated fetch returned HTTP 403 |
 
 ---
@@ -133,6 +133,14 @@ On-chain config: `min_deadline_ledgers = 12`, `max_deadline_ledgers = 17280`, `p
 | **#4 Fulfilled (demo trigger)** | `POST /demo/withdraw` → `create_withdrawal` from `C…`: 1 XLM | [`f1aee31d…eb96b1b3`](https://stellar.expert/explorer/testnet/tx/f1aee31d0b9dce0e2f439721efee6d41296bc480d2fca9ed759238e8eb96b1b3) |
 | | Classic payment with memo ID `424242` | [`5f11a944…dc4ab9ee0`](https://stellar.expert/explorer/testnet/tx/5f11a9443553b2b322e1058087c39a1ead6d33c5c01c436f35b8b87dc4ab9ee0) |
 | | `mark_fulfilled` | [`e09aec74…6f9ea2dc`](https://stellar.expert/explorer/testnet/tx/e09aec748d3727eeff726f380447907c661f2b9de4358e2f4c6bd24f6f9ea2dc) |
+| **USDC setup** | `register_token` for Circle's Testnet USDC SAC `CBIELTK6…XQDAMA` | [`85a5f3a7…5fe835`](https://stellar.expert/explorer/testnet/tx/85a5f3a793205ee4be49acb2b8e49c390e26cc3ba5269393060f5bfdb94fe835) |
+| | Fund the smart account with 3 USDC (SAC `transfer`) | [`af200920…bd530a74`](https://stellar.expert/explorer/testnet/tx/af200920893da81394ca99b46ced2c0125a697080637b3b77855f0aebd530a74) |
+| **#5 Fulfilled (USDC, CLI)** | `create_withdrawal` from `C…`: 1 USDC | [`885fdb58…6f1f7e41`](https://stellar.expert/explorer/testnet/tx/885fdb58c173e44f1db76cb2f8666db4b26b6b477d015f0ca5696b466f1f7e41) |
+| | Classic USDC payment with memo `usdc-demo` | [`98bffb9a…08abcb6d`](https://stellar.expert/explorer/testnet/tx/98bffb9aecedaa13796ac35dce11f5b5b6672a0caceef96e7b399f4108abcb6d) |
+| | `mark_fulfilled` | [`b8bd73e0…7a79b4ed`](https://stellar.expert/explorer/testnet/tx/b8bd73e07c642d85abcc4ed3ef17ece62b16a47fac266067f4465ade7a79b4ed) |
+| **#6 Fulfilled (USDC, demo trigger)** | `POST /demo/withdraw` with `asset: "USDC"` → `create_withdrawal` from `C…`: 1 USDC | [`08ca9240…9d077e4`](https://stellar.expert/explorer/testnet/tx/08ca92401123c43fe082ec377d365471f74ac180f711cc22e8872883e9d077e4) |
+| | Classic USDC payment with memo ID `555555` | [`f14470fa…d90c62c1`](https://stellar.expert/explorer/testnet/tx/f14470fa4eb0d58a0779566fb0d0fac68f25a10d3d15b2258a009b04d90c62c1) |
+| | `mark_fulfilled` | [`a5e2b5fc…15a7a456`](https://stellar.expert/explorer/testnet/tx/a5e2b5fcd950ac554efeb001ca784a8dfb634dcdba1cd12f079f483515a7a456) |
 
 For more detail, see [phase2.md](phase2.md) (deploy, #1, #2) and [phase3.md](phase3.md) (smart account, #3, #4, decoded auth entry).
 
@@ -142,9 +150,9 @@ For more detail, see [phase2.md](phase2.md) (deploy, #1, #2) and [phase3.md](pha
 
 | | |
 |---|---|
-| ✅ **Live on Testnet** | The MemoOutbox escrow contract with `create_withdrawal`, `mark_fulfilled` and permissionless `refund`. A relay that sent real Classic payments with the exact memo (#1, #3, #4). A smart account `C…` signing through `__check_auth` (#3, #4). SEP-29 `memo_required` on the demo exchange account. |
+| ✅ **Live on Testnet** | The MemoOutbox escrow contract with `create_withdrawal`, `mark_fulfilled` and permissionless `refund`. A relay that sent real Classic payments with the exact memo, in XLM (#1, #3, #4) and Testnet USDC (#5, #6). A smart account `C…` signing through `__check_auth` (#3, #4). SEP-29 `memo_required` on the demo exchange account. |
 | 💻 **Local in your browser** | All ClearShield checks: StrKey checksums, memo rules, asset scoring, address poisoning, claimable spam, the pre-sign receipt. The live SEP-29 and claimable-balance lookups call public Horizon directly from the browser. |
-| 🧪 **Demo-only** | `demo_smart_account` is a minimal single-key account, **not an audited wallet**. The 1-click demo trigger runs only on Testnet, is capped at ≤ 2 XLM and has a 15 s cooldown. The verified-asset list holds only Circle USDC/EURC. The fake issuers and spam senders in the samples are placeholder addresses. |
+| 🧪 **Demo-only** | `demo_smart_account` is a minimal single-key account, **not an audited wallet**. The 1-click demo trigger runs only on Testnet, is capped at ≤ 2 XLM or 2 USDC and has a 15 s cooldown. The verified-asset list holds only Circle USDC/EURC. The fake issuers and spam senders in the samples are placeholder addresses. |
 | ⚠️ **Not done / untested** | The Freighter wallet send path builds and typechecks but wasn't tested end to end in a browser with the extension. There's no Mainnet deployment. There's no relayer bond or slashing. |
 | 🗺️ **Roadmap** | Bonded or decentralised relayers. ZK or inclusion proofs of the Classic payment, so `mark_fulfilled` doesn't rely on trusting the relayer. Fetching exchange memo rules from a directory. A production smart-wallet integration (policies, passkeys). |
 
@@ -199,7 +207,7 @@ See [.env.example](.env.example) for the full list. Keys are **never** read from
 
 ```bash
 npm run build:js        # guard-sdk → relay → web (no Rust needed)
-npm run test:js         # guard-sdk 51 · relay 65 · web 14
+npm run test:js         # guard-sdk 51 · relay 68 · web 34
 npm run typecheck       # all TypeScript workspaces
 
 cargo test              # memo_outbox 20 · demo_smart_account 5
@@ -246,8 +254,8 @@ contracts/
 packages/
   guard-sdk/            ClearShield: destination, memo, scamGuard, receipt (TS), 51 tests
 apps/
-  relay/                Crash-safe relayer + JSON API + Testnet demo trigger, 65 tests
-  web/                  Vite + React + Tailwind judge UI, 14 tests
+  relay/                Crash-safe relayer + JSON API + Testnet demo trigger, 68 tests
+  web/                  Vite + React + Tailwind judge UI, 34 tests
 scripts/
   demo.mjs              npm run demo
   deploy-testnet.sh     reproducible Testnet deploy (CLI identities, no secrets)

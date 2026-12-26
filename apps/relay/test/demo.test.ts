@@ -122,6 +122,26 @@ describe("DemoService guard rails", () => {
     expect((await d.withdraw(body({ memoKind: "id", memoValue: "-5" }))).status).toBe(400);
     expect(sub.calls).toHaveLength(0);
   });
+
+  it("USDC uses its own SAC with the same 2-unit cap; XLM keeps the default token", async () => {
+    const USDC_SAC = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
+    const d = make({ tokens: { USDC: USDC_SAC } });
+    expect((await d.withdraw(body({ asset: "USDC", amountXlm: "2.0000001" }))).status).toBe(400);
+    const r = await d.withdraw(body({ asset: "USDC", amountXlm: "2" }));
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ asset: "USDC", amountStroops: "20000000" });
+    expect(sub.calls[0]).toMatchObject({ token: USDC_SAC, amount: 20_000_000n });
+    t += 15_000;
+    expect((await d.withdraw(body())).body).toMatchObject({ asset: "XLM" });
+    expect(sub.calls[1]!.token).toBeUndefined();
+  });
+
+  it("rejects unknown or unconfigured assets before the cooldown or the network", async () => {
+    const d = make();
+    for (const asset of ["USDC", "BTC", "usdc", 5, ""]) expect((await d.withdraw(body({ asset }))).status, String(asset)).toBe(400);
+    expect(sub.calls).toHaveLength(0);
+    expect((await d.withdraw(body())).status).toBe(200);
+  });
 });
 
 describe("loadDemoConfig", () => {
@@ -134,6 +154,12 @@ describe("loadDemoConfig", () => {
     expect(loadDemoConfig(base, { ...env, ENABLE_DEMO_TRIGGER: "true" }).enabled).toBe(true);
     expect(loadDemoConfig(base, { ...env, ENABLE_DEMO_TRIGGER: "1" }).enabled).toBe(false);
     expect(loadDemoConfig({ ...base, networkPassphrase: Networks.PUBLIC }, { ...env, ENABLE_DEMO_TRIGGER: "true" }).enabled).toBe(false);
+  });
+  it("offers Testnet USDC only via USDC_SAC_ID or the default Testnet contract", () => {
+    expect(loadDemoConfig(base, env).usdcTokenId).toBe("CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA");
+    expect(loadDemoConfig(base, { ...env, USDC_SAC_ID: "C9" }).usdcTokenId).toBe("C9");
+    const other = loadConfig({ MEMO_OUTBOX_CONTRACT_ID: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC" });
+    expect(loadDemoConfig(other, env).usdcTokenId).toBeNull();
   });
 });
 

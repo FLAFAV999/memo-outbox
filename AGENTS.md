@@ -17,8 +17,8 @@ Without Stellar CLI identities the relay runs **read-only**. That's expected, no
 | `contracts/memo_outbox/` | Soroban escrow: `create_withdrawal`, `mark_fulfilled`, `refund`, getters, admin config | 20 (`cargo test`) |
 | `contracts/demo_smart_account/` | DEMO custom account (`__check_auth`, one ed25519 owner) | 5 |
 | `packages/guard-sdk/` | ClearShield: `destination.ts` (StrKey G/M/C/W, SEP-29), `memo.ts`, `scamGuard.ts`, `receipt.ts` | 51 (vitest) |
-| `apps/relay/` | Relayer + JSON API + Testnet demo trigger. Entry `src/index.ts`, HTTP `src/http.ts`, config `src/config.ts` | 65 |
-| `apps/web/` | Vite + React 19 + Tailwind 4 UI. Tabs in `src/tabs/`, public IDs in `src/config.ts` | 14 |
+| `apps/relay/` | Relayer + JSON API + Testnet demo trigger. Entry `src/index.ts`, HTTP `src/http.ts`, config `src/config.ts` | 68 |
+| `apps/web/` | Vite + React 19 + Tailwind 4 UI. Tabs in `src/tabs/`, public IDs in `src/config.ts` | 34 |
 | `scripts/demo.mjs` | `npm run demo` launcher (no dependencies) | smoke-tested |
 | `scripts/deploy-testnet.sh` | Reproducible Testnet deploy using CLI identities | `bash -n` |
 | `phase1.md` … `phase4.md` | Build log with verified results | n/a |
@@ -44,6 +44,7 @@ Build order matters: relay and web import `@memo-outbox/guard-sdk` from its `dis
 |---|---|
 | `memo_outbox` | `CDH3SMZRIUPR47BKLOIAMC65YYSMP72QH2AADE3MHB457XUQL4XUCLD3` |
 | `memo_outbox_xlm_sac` | `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC` |
+| *(no alias)* Testnet USDC SAC, registered in `memo_outbox` | `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` (issuer `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`) |
 | `demo_smart_account` | `CCZRZDPEUNMEVYSZMLG2EKGSTMM5H6UAVZQY56IYPU2TEFWMFXVB53MP` |
 
 | CLI identity | Public key | Role |
@@ -80,7 +81,7 @@ These defaults are also in `apps/relay/src/config.ts` (`TESTNET_DEFAULTS`) and `
 ## Verification checklist (before handing work back)
 
 - [ ] `npm run typecheck` passes
-- [ ] `npm run test:js`: guard-sdk 51, relay 65, web 14 (or more) all pass
+- [ ] `npm run test:js`: guard-sdk 51, relay 68, web 34 (or more) all pass
 - [ ] `cargo test`: 20 + 5 pass (if contracts were touched)
 - [ ] `npm run build` succeeds (or `build:js` if no Rust)
 - [ ] `npm run demo` starts; `curl localhost:5173/`, `curl localhost:3001/` and `curl localhost:3001/health` return 200; Ctrl-C leaves no orphan processes

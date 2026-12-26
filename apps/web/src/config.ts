@@ -11,6 +11,9 @@ export const EXPERT = "https://stellar.expert/explorer/testnet";
 export const IDS = {
   memoOutbox: "CDH3SMZRIUPR47BKLOIAMC65YYSMP72QH2AADE3MHB457XUQL4XUCLD3",
   xlmSac: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  /** SAC of Circle's Testnet USDC (issuer `usdcIssuer`). Registered in memo_outbox. */
+  usdcSac: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+  usdcIssuer: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
   demoSmartAccount: "CCZRZDPEUNMEVYSZMLG2EKGSTMM5H6UAVZQY56IYPU2TEFWMFXVB53MP",
   admin: "GBC6TH57TUHUGLD4YTSWLWCJZVS7EE56JAULZGQW2PYYK5G72ACN2K7S",
   relayer: "GBBH425UYSWRHNFVZCYPXSERFNHFNRFCOOGJQPHJEVNOLE3VA4Z2HJTA",
@@ -26,7 +29,7 @@ export const expertContract = (c: string) => `${EXPERT}/contract/${c}`;
 export const expertAccount = (g: string) => `${EXPERT}/account/${g}`;
 
 /** Flow labels, shown as colored pills in the Proofs tab. */
-export type ProofFlow = "Deploy" | "Happy G…" | "Refund" | "Smart Acct C…" | "Demo Trigger";
+export type ProofFlow = "Deploy" | "Happy G…" | "Refund" | "Smart Acct C…" | "Demo Trigger" | "USDC C…";
 
 export interface ProofTx {
   label: string;
@@ -55,6 +58,14 @@ export const PROOF_TXS: ProofTx[] = [
   { group: "Demo Trigger", label: "#4 POST /demo/withdraw → create from C… (1 XLM)", hash: "f1aee31d0b9dce0e2f439721efee6d41296bc480d2fca9ed759238e8eb96b1b3" },
   { group: "Demo Trigger", label: "#4 Classic payment, memo 424242", hash: "5f11a9443553b2b322e1058087c39a1ead6d33c5c01c436f35b8b87dc4ab9ee0" },
   { group: "Demo Trigger", label: "#4 mark_fulfilled", hash: "e09aec748d3727eeff726f380447907c661f2b9de4358e2f4c6bd24f6f9ea2dc" },
+  { group: "USDC C…", label: "register_token (Testnet USDC SAC)", hash: "85a5f3a793205ee4be49acb2b8e49c390e26cc3ba5269393060f5bfdb94fe835" },
+  { group: "USDC C…", label: "Fund smart account 3 USDC (SAC transfer)", hash: "af200920893da81394ca99b46ced2c0125a697080637b3b77855f0aebd530a74" },
+  { group: "USDC C…", label: "#5 create_withdrawal from C… (1 USDC)", hash: "885fdb58c173e44f1db76cb2f8666db4b26b6b477d015f0ca5696b466f1f7e41" },
+  { group: "USDC C…", label: "#5 Classic USDC payment, memo \"usdc-demo\"", hash: "98bffb9aecedaa13796ac35dce11f5b5b6672a0caceef96e7b399f4108abcb6d" },
+  { group: "USDC C…", label: "#5 mark_fulfilled", hash: "b8bd73e07c642d85abcc4ed3ef17ece62b16a47fac266067f4465ade7a79b4ed" },
+  { group: "USDC C…", label: "#6 POST /demo/withdraw (asset USDC) → create from C… (1 USDC)", hash: "08ca92401123c43fe082ec377d365471f74ac180f711cc22e8872883e9d077e4" },
+  { group: "USDC C…", label: "#6 Classic USDC payment, memo 555555", hash: "f14470fa4eb0d58a0779566fb0d0fac68f25a10d3d15b2258a009b04d90c62c1" },
+  { group: "USDC C…", label: "#6 mark_fulfilled", hash: "a5e2b5fcd950ac554efeb001ca784a8dfb634dcdba1cd12f079f483515a7a456" },
 ];
 
 /** DEMO-ONLY placeholder issuers, derived from sha256("memo-outbox:demo:<name>"); owned by nobody. */

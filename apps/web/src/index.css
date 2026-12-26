@@ -59,6 +59,13 @@ summary {
   border-radius: 6px;
 }
 
+/* Smooth in-page jumps (e.g. the skip link), only when motion is welcome. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

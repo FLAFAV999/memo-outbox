@@ -2,7 +2,7 @@
  * One-shot proof: create a MemoOutbox withdrawal FROM the demo smart account
  * (C...), signing its Soroban auth entry with the owner key. Testnet only.
  *
- *   node dist/cli/smart-account-withdraw.js --amount 2 --text smart-acct-demo [--offset 63]
+ *   node dist/cli/smart-account-withdraw.js --amount 2 --text smart-acct-demo [--asset XLM|USDC] [--offset 63]
  *
  * Keys come from DEMO_OWNER_SECRET / DEMO_OWNER_IDENTITY (default demo-sa-owner)
  * and DEMO_FEE_PAYER_SECRET / DEMO_FEE_PAYER_IDENTITY (default memo-sender).
@@ -18,6 +18,7 @@ import { expertBase, txLink } from "../links.js";
 const { values } = parseArgs({
   options: {
     amount: { type: "string", default: "2" },
+    asset: { type: "string", default: "XLM" },
     text: { type: "string", default: "smart-acct-demo" },
     dest: { type: "string" },
     offset: { type: "string", default: "63" }, // 60 + 3-ledger margin (see phase2.md)
@@ -29,7 +30,9 @@ async function main() {
   if (cfg.networkPassphrase !== Networks.TESTNET) throw new Error("Testnet only");
   const demo = loadDemoConfig(cfg, { ...process.env, ENABLE_DEMO_TRIGGER: "true" });
   const dest = values.dest ?? demo.cexDest;
-  if (!demo.tokenId || !demo.smartAccountId || !dest) throw new Error("missing XLM SAC id, demo smart account id, or destination");
+  if (values.asset !== "XLM" && values.asset !== "USDC") throw new Error("--asset must be XLM or USDC");
+  const tokenId = values.asset === "USDC" ? demo.usdcTokenId : demo.tokenId;
+  if (!tokenId || !demo.smartAccountId || !dest) throw new Error(`missing ${values.asset} SAC id, demo smart account id, or destination`);
   const { feePayer, owner } = loadDemoKeys();
   if (!owner) throw new Error("smart account owner key not available (DEMO_OWNER_IDENTITY)");
 
@@ -40,7 +43,7 @@ async function main() {
     rpc: server,
     networkPassphrase: cfg.networkPassphrase,
     contractId: cfg.contractId,
-    tokenId: demo.tokenId,
+    tokenId,
     feePayer,
     smartAccount: { id: demo.smartAccountId, owner },
   });
@@ -57,7 +60,8 @@ async function main() {
         feePayer: feePayer.publicKey(),
         dest,
         memo: values.text,
-        amountXlm: values.amount,
+        asset: values.asset,
+        amount: values.amount,
         ledgerAtSubmit: now,
         deadlineLedger,
         link: txLink(expertBase(cfg.networkPassphrase), r.txHash),

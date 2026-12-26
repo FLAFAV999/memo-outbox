@@ -75,6 +75,7 @@ async function main() {
         networkPassphrase: cfg.networkPassphrase,
         submitter,
         cooldownMs: demoCfg.cooldownMs,
+        tokens: { USDC: demoCfg.usdcTokenId },
         links: (h) => txLink(base, h)!,
         // Kick the relayer right away instead of waiting for the next poll.
         onCreated: (id) => {
@@ -93,6 +94,7 @@ async function main() {
   const demoInfo: DemoPublicInfo = {
     contractId: cfg.contractId,
     xlmSacId: demoCfg.tokenId,
+    usdcSacId: demoCfg.usdcTokenId,
     demoSmartAccountId: demoCfg.smartAccountId,
     demoCexDest: demoCfg.cexDest,
     minDeadlineLedgers: contractCfg.minDeadlineLedgers,

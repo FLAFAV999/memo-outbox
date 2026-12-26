@@ -4,7 +4,9 @@
  * Guard rails, all enforced here:
  *  - disabled unless ENABLE_DEMO_TRIGGER=true
  *  - refuses any network whose passphrase is not Testnet's
- *  - amount defaults to 1 XLM and is hard-capped at 2 XLM
+ *  - asset is XLM (default) or USDC, each only if its SAC is configured
+ *  - amount defaults to 1 and is hard-capped at 2 units of either asset
+ *    (both have 7 decimals, so the cap is the same 20,000,000 base units)
  *  - destination must be a checksum-valid G... (guard-sdk); memo must be valid
  *    and not None (guard-sdk + contract rules)
  *  - one accepted request per cooldown window (default 15 s), counted even
@@ -15,7 +17,9 @@ import { resolveDestination, validateMemo } from "@memo-outbox/guard-sdk";
 import type { OnChainMemo } from "./types.js";
 import type { SenderKind, WithdrawalSubmitterPort } from "./submitter.js";
 
-export const DEMO_MAX_STROOPS = 20_000_000n; // 2 XLM
+export const DEMO_MAX_STROOPS = 20_000_000n; // 2 XLM (or 2 USDC: same 7-decimal base units)
+export const DEMO_ASSETS = ["XLM", "USDC"] as const;
+export type DemoAsset = (typeof DEMO_ASSETS)[number];
 export const DEMO_DEFAULT_AMOUNT = "1.0000000";
 export const DEMO_DEADLINE_OFFSET = 60;
 
@@ -24,6 +28,8 @@ export interface DemoOptions {
   networkPassphrase: string;
   submitter: WithdrawalSubmitterPort | null;
   cooldownMs: number;
+  /** Token SAC per demo asset; null means that asset is not offered. XLM uses the submitter's default token. */
+  tokens?: Partial<Record<DemoAsset, string | null>>;
   now?: () => number;
   /** Called after a successful create (e.g. to kick the relayer immediately). */
   onCreated?: (id: bigint) => void;
@@ -99,6 +105,13 @@ export class DemoService {
     const m = toOnChainMemo(b.memoKind, b.memoValue);
     if ("error" in m) return { status: 400, body: { error: m.error } };
 
+    const asset = b.asset === undefined ? "XLM" : b.asset;
+    if (typeof asset !== "string" || !(DEMO_ASSETS as readonly string[]).includes(asset)) {
+      return { status: 400, body: { error: `asset must be one of ${DEMO_ASSETS.join(", ")}` } };
+    }
+    const token = asset === "XLM" ? undefined : this.o.tokens?.[asset as DemoAsset];
+    if (asset !== "XLM" && !token) return { status: 400, body: { error: `${asset} is not configured for the demo trigger` } };
+
     let amount: bigint;
     try {
       amount = parseXlmToStroops(typeof b.amountXlm === "string" ? b.amountXlm : DEMO_DEFAULT_AMOUNT);
@@ -106,7 +119,7 @@ export class DemoService {
       return { status: 400, body: { error: (e as Error).message } };
     }
     if (amount <= 0n) return { status: 400, body: { error: "amountXlm must be > 0" } };
-    if (amount > DEMO_MAX_STROOPS) return { status: 400, body: { error: "amountXlm is capped at 2.0000000 XLM in demo mode" } };
+    if (amount > DEMO_MAX_STROOPS) return { status: 400, body: { error: `amountXlm is capped at 2.0000000 ${asset} in demo mode` } };
 
     const now = this.now();
     const wait = this.lastAcceptedAt + this.o.cooldownMs - now;
@@ -115,7 +128,7 @@ export class DemoService {
 
     const sub = this.o.submitter!;
     const deadlineLedger = (await sub.latestLedger()) + DEMO_DEADLINE_OFFSET;
-    const r = await sub.create({ dest: dest.baseAddress, memo: m.memo, amount, deadlineLedger });
+    const r = await sub.create({ dest: dest.baseAddress, memo: m.memo, amount, deadlineLedger, ...(token ? { token } : {}) });
     this.o.onCreated?.(r.withdrawalId);
     return {
       status: 200,
@@ -124,6 +137,7 @@ export class DemoService {
         createTxHash: r.txHash,
         senderAddress: sub.senderAddress,
         senderKind: sub.senderKind,
+        asset,
         amountStroops: amount.toString(),
         deadlineLedger,
         links: { createTx: this.o.links(r.txHash) },

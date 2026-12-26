@@ -32,6 +32,8 @@ export interface CreateWithdrawalRequest {
   memo: OnChainMemo;
   amount: bigint; // stroops
   deadlineLedger: number;
+  /** Token SAC to escrow. Defaults to the submitter's `tokenId`. Must be registered in MemoOutbox. */
+  token?: string;
 }
 
 export interface CreateWithdrawalResult {
@@ -92,7 +94,7 @@ export class WithdrawalSubmitter implements WithdrawalSubmitterPort {
   private args(req: CreateWithdrawalRequest): xdr.ScVal[] {
     return [
       new Address(this.senderAddress).toScVal(),
-      new Address(this.o.tokenId).toScVal(),
+      new Address(req.token ?? this.o.tokenId).toScVal(),
       nativeToScVal(req.amount, { type: "i128" }),
       nativeToScVal(req.dest, { type: "string" }),
       memoToScVal(req.memo),

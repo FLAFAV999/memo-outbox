@@ -33,6 +33,8 @@ export async function walletCreateWithdrawal(p: {
   memoKind: Exclude<MemoUiKind, "none">;
   memoValue: string;
   amountStroops: bigint;
+  /** Token SAC to escrow; defaults to the XLM SAC. */
+  token?: string;
 }): Promise<{ withdrawalId: string; txHash: string }> {
   const [sdk, f] = await Promise.all([import("@stellar/stellar-sdk"), import("@stellar/freighter-api")]);
   const { rpc, Address, Contract, TransactionBuilder, nativeToScVal, scValToNative, xdr } = sdk;
@@ -52,7 +54,7 @@ export async function walletCreateWithdrawal(p: {
       new Contract(IDS.memoOutbox).call(
         "create_withdrawal",
         new Address(p.address).toScVal(),
-        new Address(IDS.xlmSac).toScVal(),
+        new Address(p.token ?? IDS.xlmSac).toScVal(),
         nativeToScVal(p.amountStroops, { type: "i128" }),
         nativeToScVal(p.dest, { type: "string" }),
         memo,

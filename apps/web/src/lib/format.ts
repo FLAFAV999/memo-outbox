@@ -18,6 +18,9 @@ export function stroopsToXlm(stroops: bigint | string): string {
   return `${v / 10_000_000n}.${frac}`;
 }
 
+/** 170000000n → "17", 12345678n → "1.2345678". Exact, trailing zeros trimmed. */
+export const fmtXlm = (stroops: bigint | string) => stroopsToXlm(stroops).replace(/\.?0+$/, "");
+
 export type MemoUiKind = "none" | "text" | "id" | "hash" | "return";
 
 /** Map UI memo selection to explainWithdrawal / relay memo kinds. */

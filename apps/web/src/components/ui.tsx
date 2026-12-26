@@ -28,7 +28,7 @@ export function Card({ title, subtitle, right, children, className = "" }: { tit
       {(title || right) && (
         <header className="mb-4 flex items-start justify-between gap-3">
           <div className="min-w-0">
-            {title && <h2 className="text-[13px] font-semibold tracking-tight text-slate-100">{title}</h2>}
+            {title && <h3 className="text-[13px] font-semibold tracking-tight text-slate-100">{title}</h3>}
             {subtitle && <p className="mt-1 text-xs leading-relaxed text-slate-400">{subtitle}</p>}
           </div>
           {right && <div className="shrink-0">{right}</div>}
@@ -36,6 +36,19 @@ export function Card({ title, subtitle, right, children, className = "" }: { tit
       )}
       {children}
     </section>
+  );
+}
+
+/** Screen title row inside the wallet shell (one h2 per screen; cards use h3). */
+export function PageHeader({ title, children, right }: { title: string; children?: ReactNode; right?: ReactNode }) {
+  return (
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+      <div className="min-w-0 max-w-3xl">
+        <h2 className="text-xl font-semibold tracking-tight text-slate-50">{title}</h2>
+        {children && <p className="mt-1 text-sm leading-relaxed text-slate-400">{children}</p>}
+      </div>
+      {right && <div className="shrink-0">{right}</div>}
+    </div>
   );
 }
 

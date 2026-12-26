@@ -11,6 +11,8 @@ import type { DemoService } from "./demo.js";
 export interface DemoPublicInfo {
   contractId: string;
   xlmSacId: string | null;
+  /** Null when USDC is not offered by the demo trigger. */
+  usdcSacId?: string | null;
   demoSmartAccountId: string | null;
   demoCexDest: string | null;
   minDeadlineLedgers: number | null;
@@ -44,7 +46,7 @@ export const ENDPOINTS = [
   { method: "GET", path: "/withdrawals/:id", about: "on-chain get_withdrawal + relay record + Stellar Expert links" },
   { method: "POST", path: "/relay/:id", about: "process one withdrawal now (needs a relayer key)" },
   { method: "GET", path: "/demo/config", about: "public demo settings; enabled only on Testnet with ENABLE_DEMO_TRIGGER=true" },
-  { method: "POST", path: "/demo/withdraw", about: "Testnet-only demo withdrawal, <= 2 XLM, rate-limited" },
+  { method: "POST", path: "/demo/withdraw", about: "Testnet-only demo withdrawal, <= 2 XLM or 2 USDC, rate-limited" },
 ] as const;
 
 const MAX_BODY = 4096;
@@ -176,6 +178,7 @@ export async function handle(ctx: ApiContext, req: IncomingMessage, res: ServerR
       network: ctx.network,
       contractId: ctx.contractId,
       xlmSacId: ctx.demoInfo?.xlmSacId ?? null,
+      usdcSacId: ctx.demoInfo?.usdcSacId ?? null,
       demoSmartAccountId: ctx.demoInfo?.demoSmartAccountId ?? null,
       demoCexDest: ctx.demoInfo?.demoCexDest ?? null,
       demoSender: ctx.demo?.senderAddress ?? null,

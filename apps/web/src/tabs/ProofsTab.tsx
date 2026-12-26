@@ -121,6 +121,7 @@ const FLOW_TONE: Record<ProofFlow, "slate" | "green" | "amber" | "violet" | "sky
   Refund: "amber",
   "Smart Acct C…": "violet",
   "Demo Trigger": "sky",
+  "USDC C…": "violet",
 };
 
 function EvidenceCard() {

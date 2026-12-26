@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   resolveDestination,
   validateMemo,
@@ -13,7 +13,9 @@ import {
 } from "@memo-outbox/guard-sdk";
 import { Button, Card, CheckRow, Chip, ExtLink, Field, Mono, Pill, SectionLabel, Spinner, inputCls } from "../components/ui";
 import { HORIZON_URL, IDS, DEADLINE_OFFSET, expertTx } from "../config";
-import { fmtMs, memoTypeLabel, parseAmount, routeLabel, timeIt, type MemoUiKind } from "../lib/format";
+import { fmtMs, fmtXlm, memoTypeLabel, parseAmount, routeLabel, timeIt, type MemoUiKind } from "../lib/format";
+import { BalanceValue } from "../components/Account";
+import { spendable, type Balance } from "../lib/useBalance";
 import { horizonMemo, relay, type DemoConfig, type WithdrawalView } from "../lib/relay";
 
 const M_EXAMPLE = encodeMuxed(IDS.cexDest, 987654321012345n);
@@ -26,7 +28,13 @@ interface Scenario {
   memoKind: MemoUiKind;
   memoValue: string;
   amount: string;
+  asset?: Asset;
 }
+
+type Asset = "XLM" | "USDC";
+const ASSETS: Asset[] = ["XLM", "USDC"];
+const assetIssuer = (a: Asset) => (a === "USDC" ? IDS.usdcIssuer : null);
+const assetToken = (a: Asset) => (a === "USDC" ? IDS.usdcSac : IDS.xlmSac);
 
 const SCENARIOS: Scenario[] = [
   {
@@ -37,6 +45,16 @@ const SCENARIOS: Scenario[] = [
     memoKind: "id",
     memoValue: "987654321012345",
     amount: "1",
+  },
+  {
+    key: "d4",
+    title: "Demo 4 · USDC from C… → CEX memo",
+    blurb: "Same memo-safe route with Circle's Testnet USDC: the escrow holds USDC and the relayer pays USDC with your memo.",
+    dest: IDS.cexDest,
+    memoKind: "text",
+    memoValue: "usdc-demo",
+    amount: "1",
+    asset: "USDC",
   },
   {
     key: "d2",
@@ -60,12 +78,28 @@ const SCENARIOS: Scenario[] = [
 
 type Sep29State = { phase: "idle" } | { phase: "checking" } | { phase: "done"; result: Sep29Result };
 
-export function WithdrawTab({ demoCfg, wallet }: { demoCfg: DemoConfig | null; wallet: string | null }) {
+export function WithdrawTab({
+  demoCfg,
+  wallet,
+  onActivity,
+  balances,
+}: {
+  demoCfg: DemoConfig | null;
+  wallet: string | null;
+  onActivity?: () => void;
+  /** Live balances of the sending account, used to show what is available and stop overspends. */
+  balances?: Partial<Record<Asset, Balance>>;
+}) {
+  // Called when a withdrawal is created or settles, so the shell re-reads balance and activity.
+  const activityCb = useRef(onActivity);
+  activityCb.current = onActivity;
+  const bumpActivity = useCallback(() => activityCb.current?.(), []);
   const [scenario, setScenario] = useState<string>("d1");
   const [dest, setDest] = useState(SCENARIOS[0]!.dest);
   const [memoKind, setMemoKind] = useState<MemoUiKind>("id");
   const [memoValue, setMemoValue] = useState(SCENARIOS[0]!.memoValue);
   const [amount, setAmount] = useState("1");
+  const [asset, setAsset] = useState<Asset>("XLM");
   const [sep29, setSep29] = useState<Sep29State>({ phase: "idle" });
   const [showJson, setShowJson] = useState(false);
   const [run, setRun] = useState<{ id: string; createTxHash: string; preflightMs: number; senderKind: string; sender: string; deadlineLedger?: number } | null>(null);
@@ -78,6 +112,7 @@ export function WithdrawTab({ demoCfg, wallet }: { demoCfg: DemoConfig | null; w
     setMemoKind(s.memoKind);
     setMemoValue(s.memoValue);
     setAmount(s.amount);
+    setAsset(s.asset ?? "XLM");
     setRun(null);
     setError(null);
   };
@@ -110,7 +145,7 @@ export function WithdrawTab({ demoCfg, wallet }: { demoCfg: DemoConfig | null; w
         explainWithdrawal({
           source,
           destination: dest,
-          asset: { code: "XLM" },
+          asset: { code: asset, issuer: assetIssuer(asset) },
           amount,
           memo: { type: memoKind, value: memoArg ?? null },
           network: "testnet",
@@ -118,7 +153,7 @@ export function WithdrawTab({ demoCfg, wallet }: { demoCfg: DemoConfig | null; w
           deadlineLedger: undefined,
         }),
       ),
-    [source, dest, amount, memoKind, memoArg, sep29],
+    [source, dest, asset, amount, memoKind, memoArg, sep29],
   );
   const r = receipt.json;
 
@@ -134,16 +169,21 @@ export function WithdrawTab({ demoCfg, wallet }: { demoCfg: DemoConfig | null; w
 
   const amt = parseAmount(amount);
   const relayRoute = r.route === "memo_outbox_relay";
-  const demoReady = Boolean(demoCfg?.enabled);
-  const sendDisabled = r.verdict === "block" || submitting || !amt.ok || (amt.ok && amt.stroops > 20_000_000n && !wallet);
+  // An older relay without USDC support simply doesn't offer it.
+  const demoReady = Boolean(demoCfg?.enabled) && (asset === "XLM" || Boolean(demoCfg?.usdcSacId));
+  const avail = balances?.[asset];
+  const have = avail ? spendable(avail.state) : null;
+  const overBalance = amt.ok && have !== null && amt.stroops > have;
+  const sendDisabled = r.verdict === "block" || submitting || !amt.ok || overBalance || (amt.ok && amt.stroops > 20_000_000n && !wallet);
 
   async function sendDemo() {
     setSubmitting(true);
     setError(null);
     setRun(null);
     try {
-      const res = await relay.demoWithdraw({ dest: resolved.ok ? resolved.baseAddress : dest, memoKind, memoValue, amountXlm: amount });
+      const res = await relay.demoWithdraw({ dest: resolved.ok ? resolved.baseAddress : dest, memoKind, memoValue, amountXlm: amount, asset });
       setRun({ id: res.withdrawalId, createTxHash: res.createTxHash, preflightMs: guardMs, senderKind: res.senderKind, sender: res.senderAddress, deadlineLedger: res.deadlineLedger });
+      bumpActivity();
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -158,8 +198,9 @@ export function WithdrawTab({ demoCfg, wallet }: { demoCfg: DemoConfig | null; w
     setRun(null);
     try {
       const { walletCreateWithdrawal } = await import("../lib/wallet");
-      const res = await walletCreateWithdrawal({ address: wallet, dest: resolved.ok ? resolved.baseAddress : dest, memoKind, memoValue, amountStroops: amt.stroops });
+      const res = await walletCreateWithdrawal({ address: wallet, dest: resolved.ok ? resolved.baseAddress : dest, memoKind, memoValue, amountStroops: amt.stroops, token: assetToken(asset) });
       setRun({ id: res.withdrawalId, createTxHash: res.txHash, preflightMs: guardMs, senderKind: "classic_G", sender: wallet });
+      bumpActivity();
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -170,7 +211,7 @@ export function WithdrawTab({ demoCfg, wallet }: { demoCfg: DemoConfig | null; w
   return (
     <div className="space-y-4">
       {/* 1-click scenarios */}
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {SCENARIOS.map((s) => (
           <button
             key={s.key}
@@ -234,9 +275,40 @@ export function WithdrawTab({ demoCfg, wallet }: { demoCfg: DemoConfig | null; w
               </Field>
             )}
 
-            <Field label="Amount (XLM)" hint={!amt.ok ? <span className="text-rose-400">{amt.error}</span> : <span className="font-mono">{amt.stroops.toString()} stroops</span>}>
+            <div>
+              <SectionLabel>Asset</SectionLabel>
+              <div role="group" aria-label="Asset" className="mt-1.5 grid grid-cols-2 gap-1 rounded-lg bg-slate-950 p-1 ring-1 ring-inset ring-slate-800 sm:max-w-xs">
+                {ASSETS.map((a) => (
+                  <button key={a} type="button" onClick={() => setAsset(a)} aria-pressed={asset === a} className={`rounded-md py-1.5 text-xs font-medium transition-colors duration-150 ${asset === a ? "bg-slate-800 text-slate-50 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)]" : "text-slate-400 hover:text-slate-200"}`}>
+                    {a}
+                  </button>
+                ))}
+              </div>
+              {asset === "USDC" && (
+                <p className="mt-1.5 text-[11px] text-slate-500">
+                  Circle Testnet issuer <code className="font-mono text-slate-400">{`${IDS.usdcIssuer.slice(0, 4)}…${IDS.usdcIssuer.slice(-4)}`}</code>. The receiving account needs a USDC trustline.
+                </p>
+              )}
+            </div>
+
+            <Field label={`Amount (${asset})`} hint={!amt.ok ? <span className="text-rose-400">{amt.error}</span> : <span className="font-mono">{`${amt.stroops.toString()} base units`}</span>}>
               <input className={inputCls} value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" />
             </Field>
+            {avail && (
+              <div className="-mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+                Available <BalanceValue state={avail.state} size="sm" unit={asset} />
+                {have !== null && have > 0n && (
+                  <button type="button" onClick={() => setAmount(fmtXlm(have < 20_000_000n || wallet ? have : 20_000_000n))} className="rounded px-1.5 py-0.5 font-medium text-emerald-300 transition-colors hover:bg-emerald-500/10">
+                    {wallet || have <= 20_000_000n ? "Max" : "Max (demo cap 2)"}
+                  </button>
+                )}
+              </div>
+            )}
+            {overBalance && (
+              <p role="alert" className="-mt-2 text-xs text-amber-300">
+                {`Not enough ${asset}: the sender holds ${have === null ? "?" : fmtXlm(have)} ${asset}.`}
+              </p>
+            )}
           </div>
         </Card>
 
@@ -291,7 +363,10 @@ export function WithdrawTab({ demoCfg, wallet }: { demoCfg: DemoConfig | null; w
                     Sign with Freighter (G… sender)
                   </Button>
                 )}
-                {!demoReady && !wallet && (
+                {!demoReady && !wallet && demoCfg?.enabled && asset === "USDC" && (
+                  <p className="text-sm text-slate-400">This relay doesn't offer USDC in the demo trigger. Restart it from this version, or switch the asset to XLM.</p>
+                )}
+                {!demoReady && !wallet && !(demoCfg?.enabled && asset === "USDC") && (
                   <p className="text-sm text-slate-400">
                     Live sending is off{demoCfg?.reason ? ` (${demoCfg.reason})` : demoCfg ? "" : " (relay offline)"}. The guard above still runs locally. Connect Freighter, or run <code className="font-mono text-slate-300">npm run demo</code> with the Testnet demo identities.
                   </p>
@@ -310,7 +385,7 @@ export function WithdrawTab({ demoCfg, wallet }: { demoCfg: DemoConfig | null; w
                 </span>
               </p>
             )}
-            {amt.ok && amt.stroops > 20_000_000n && demoReady && !wallet && <p className="text-xs text-amber-300">Demo mode is capped at 2 XLM.</p>}
+            {amt.ok && amt.stroops > 20_000_000n && demoReady && !wallet && <p className="text-xs text-amber-300">{`Demo mode is capped at 2 ${asset}.`}</p>}
             {error && <p role="alert" className="text-sm text-rose-300">✕ {error}</p>}
           </div>
 
@@ -321,7 +396,7 @@ export function WithdrawTab({ demoCfg, wallet }: { demoCfg: DemoConfig | null; w
         </Card>
       </div>
 
-      {run && <Timeline run={run} expectedMemo={memoKind === "none" ? null : memoValue} />}
+      {run && <Timeline run={run} expectedMemo={memoKind === "none" ? null : memoValue} onSettled={bumpActivity} />}
 
       <MatrixCard />
     </div>
@@ -337,16 +412,28 @@ const VERDICT_STYLE = {
 function summary(r: ReturnType<typeof explainWithdrawal>["json"]): string {
   const memo = r.memo.type === "none" ? "no memo" : `${r.memo.type.toUpperCase()} memo ${r.memo.value ?? ""}`;
   if (r.verdict === "block") return `Blocked: ${r.blockers[0] ?? "a check failed."}`;
-  if (r.route === "memo_outbox_relay") return `Send ${r.amount} XLM to ${r.destination.input.slice(0, 6)}… with ${memo} via MemoOutbox escrow and the relayer's Classic payment.`;
-  if (r.route === "direct_transfer") return `Send ${r.amount} XLM directly. The destination already identifies the recipient.`;
-  return `Send ${r.amount} XLM as a normal Classic payment with ${memo}.`;
+  const a = r.asset.code;
+  if (r.route === "memo_outbox_relay") return `Send ${r.amount} ${a} to ${r.destination.input.slice(0, 6)}… with ${memo} via MemoOutbox escrow and the relayer's Classic payment.`;
+  if (r.route === "direct_transfer") return `Send ${r.amount} ${a} directly. The destination already identifies the recipient.`;
+  return `Send ${r.amount} ${a} as a normal Classic payment with ${memo}.`;
 }
 
-function Timeline({ run, expectedMemo }: { run: { id: string; createTxHash: string; preflightMs: number; senderKind: string; sender: string; deadlineLedger?: number }; expectedMemo: string | null }) {
+function Timeline({
+  run,
+  expectedMemo,
+  onSettled,
+}: {
+  run: { id: string; createTxHash: string; preflightMs: number; senderKind: string; sender: string; deadlineLedger?: number };
+  expectedMemo: string | null;
+  /** Called once when the on-chain status leaves Pending (Fulfilled or Refunded). */
+  onSettled?: () => void;
+}) {
   const [view, setView] = useState<WithdrawalView | null>(null);
   const [memoProof, setMemoProof] = useState<{ ok: boolean; text: string } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const polls = useRef(0);
+  const settledCb = useRef(onSettled);
+  settledCb.current = onSettled;
 
   useEffect(() => {
     let stop = false;
@@ -359,7 +446,10 @@ function Timeline({ run, expectedMemo }: { run: { id: string; createTxHash: stri
         if (stop) return;
         setView(v);
         setErr(null);
-        if (v.onChain && v.onChain.status !== "Pending") return;
+        if (v.onChain && v.onChain.status !== "Pending") {
+          settledCb.current?.();
+          return;
+        }
       } catch (e) {
         setErr((e as Error).message);
       }

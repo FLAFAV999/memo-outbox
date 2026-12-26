@@ -17,6 +17,8 @@ export interface DemoConfig {
   reason?: string;
   contractId: string;
   xlmSacId: string | null;
+  /** Absent or null when the relay does not offer USDC in the demo trigger. */
+  usdcSacId?: string | null;
   demoSmartAccountId: string | null;
   demoCexDest: string | null;
   demoSender: string | null;
@@ -76,8 +78,11 @@ async function call<T>(path: string, init?: RequestInit, timeoutMs = 4000): Prom
 export const relay = {
   health: () => call<Health>("/health", undefined, 2500),
   demoConfig: () => call<DemoConfig>("/demo/config"),
+  /** Local records this relay has seen (no amounts: use withdrawal(id) for on-chain detail). */
+  withdrawals: () => call<{ withdrawals: RelayRecord[] }>("/withdrawals"),
   withdrawal: (id: string) => call<WithdrawalView>(`/withdrawals/${encodeURIComponent(id)}`, undefined, 8000),
-  demoWithdraw: (body: { dest: string; memoKind: string; memoValue: string; amountXlm: string }) =>
+  /** `amountXlm` is the relay's field name; it carries the amount in `asset` units. */
+  demoWithdraw: (body: { dest: string; memoKind: string; memoValue: string; amountXlm: string; asset?: "XLM" | "USDC" }) =>
     call<DemoWithdrawResult>(
       "/demo/withdraw",
       { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },

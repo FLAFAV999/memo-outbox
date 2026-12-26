@@ -38,7 +38,7 @@ Smart accounts (C…) can't attach Classic memos, so exchange deposits get lost.
 - Signs the payment, saves it crash-safely, then submits. Retries resend the same envelope, so at most one payment goes out.
 - Runs a single serialised queue, keeps a deadline safety margin and uses dynamic fees.
 - Starts read-only when no key is configured.
-- Has a Testnet-only 1-click demo trigger: ≤ 2 XLM, 15 s cooldown, guard checks before signing.
+- Has a Testnet-only 1-click demo trigger: ≤ 2 XLM or 2 USDC, 15 s cooldown, guard checks before signing.
 
 **ClearShield** (`guard-sdk`, TypeScript, browser-safe) runs **before signing**:
 
@@ -57,8 +57,9 @@ Typical run time is under 0.1 ms. Users get specific warnings and an informed "I
 - **#2:** relay stopped; refunded by a third party after the deadline; sender +1.0000000 XLM exactly.
 - **#3:** **smart account `C…`** withdrew 2 XLM. The exchange received a Classic payment with memo `smart-acct-demo`; status Fulfilled.
 - **#4:** the 1-click demo trigger did the same from `C…` with memo ID `424242`.
+- **#5, #6:** the same flow with **Circle's Testnet USDC**: 1 USDC from `C…` each, by CLI (memo `usdc-demo`) and by the demo trigger (memo ID `555555`). The exchange received Classic USDC payments carrying the memos; both Fulfilled.
 
-**Quality:** 155 automated tests (contracts 20 + 5, guard-sdk 51, relay 65, web 14), a clean fresh-clone check, a secret scan with 0 hits, and MIT licence.
+**Quality:** 178 automated tests (contracts 20 + 5, guard-sdk 51, relay 68, web 34), a clean fresh-clone check, a secret scan with 0 hits, and MIT licence.
 
 **Honest limits:**
 
@@ -74,6 +75,7 @@ Typical run time is under 0.1 ms. Users get specific warnings and an informed "I
 
 - MemoOutbox: [`CDH3SMZRIUPR47BKLOIAMC65YYSMP72QH2AADE3MHB457XUQL4XUCLD3`](https://stellar.expert/explorer/testnet/contract/CDH3SMZRIUPR47BKLOIAMC65YYSMP72QH2AADE3MHB457XUQL4XUCLD3)
 - Native XLM SAC: [`CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`](https://stellar.expert/explorer/testnet/contract/CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC)
+- Testnet USDC SAC (Circle issuer): [`CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`](https://stellar.expert/explorer/testnet/contract/CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA)
 - demo_smart_account (DEMO, unaudited): [`CCZRZDPEUNMEVYSZMLG2EKGSTMM5H6UAVZQY56IYPU2TEFWMFXVB53MP`](https://stellar.expert/explorer/testnet/contract/CCZRZDPEUNMEVYSZMLG2EKGSTMM5H6UAVZQY56IYPU2TEFWMFXVB53MP)
 
 ## Key proof links
@@ -87,7 +89,7 @@ Typical run time is under 0.1 ms. Users get specific warnings and an informed "I
 | #3: `mark_fulfilled` | https://stellar.expert/explorer/testnet/tx/2aebdc98125abd792251f2c495cb468301355501f7a30174be466848149f0ee7 |
 | #4: demo trigger, Classic payment with memo ID `424242` | https://stellar.expert/explorer/testnet/tx/5f11a9443553b2b322e1058087c39a1ead6d33c5c01c436f35b8b87dc4ab9ee0 |
 
-The full list of 19 transactions is in the [README](README.md#live-testnet-deployments-and-verified-proofs).
+The full list of 27 transactions is in the [README](README.md#live-testnet-deployments-and-verified-proofs).
 
 ---
 
