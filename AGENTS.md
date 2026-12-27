@@ -87,4 +87,4 @@ These defaults are also in `apps/relay/src/config.ts` (`TESTNET_DEFAULTS`) and `
 - [ ] `npm run demo` starts; `curl localhost:5173/`, `curl localhost:3001/` and `curl localhost:3001/health` return 200; Ctrl-C leaves no orphan processes
 - [ ] The secret scan prints nothing, including over `apps/web/dist/`
 - [ ] `git status` shows no `dist/`, `node_modules/`, `target/`, `.env` or `.relay-state.json`
-- [ ] Docs updated if any ID, hash, command or test count changed (README, AGENTS.md, SUBMISSION.md)
+- [ ] Docs updated if any ID, hash, command or test count changed (README, AGENTS.md; SUBMISSION.md is local-only and not in git)

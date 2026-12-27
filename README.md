@@ -34,6 +34,23 @@ npm run demo        # one command: relay + web app → http://localhost:5173
 
   Typical guard time is **under 0.1 ms**.
 - **Direct routing when possible.** If the destination is a muxed `M…` address (SEP-23) or a CAP-84 `W…` muxed-contract address, the sub-ID is inside the address. ClearShield routes it as a direct transfer, with no memo and no relayer needed.
+- **Two assets.** Withdrawals work in native **XLM** and Circle's **Testnet USDC**, through the same contract and relayer.
+
+---
+
+## The web app
+
+`apps/web` is a wallet-style app for the demo smart account (or a connected Freighter `G…` account). It has five screens: a sidebar on desktop and a bottom tab bar on phones.
+
+| Screen | What it does |
+|---|---|
+| **Home** | Live balance of the account in **XLM or USDC** (asset picker), read from Soroban RPC for `C…` and Horizon for `G…`. Shows the four most recent withdrawals and the status of each protection (Send, ClearShield, escrow, relay). |
+| **Send** | The withdrawal form: asset (XLM / USDC), destination, memo, amount with **Available** and **Max**. Four demo scenarios, including a USDC one. ClearShield's **pre-sign receipt** shows the route and every check before you sign; after sending, a timeline follows escrowed → Classic payment + memo → Fulfilled. Also the **Smart Destination Matrix** for `M…` / `W…` routing. |
+| **ClearShield** | Three live tools that run in your browser: the asset impersonator checker, the address-poisoning detector (both show their measured run time) and the claimable-balance spam inbox. |
+| **Activity** | Withdrawals from the relay, grouped by day, with filters (All / Sent / Pending / Refunded), "delivered with memo" totals per asset, and expandable details with Stellar Expert links. |
+| **Proofs & Why** | Live `get_withdrawal` lookup, the 27 verified Testnet transactions, the research behind the project and the honest trust model. |
+
+Every number is computed locally or read from the chain: no mock balances, no fake stats and no countdown timers.
 
 ---
 
@@ -97,6 +114,7 @@ Every hash below was checked on Testnet (Horizon `successful: true`, and `get_wi
 |---|---|---|
 | MemoOutbox escrow | [`CDH3SMZRIUPR47BKLOIAMC65YYSMP72QH2AADE3MHB457XUQL4XUCLD3`](https://stellar.expert/explorer/testnet/contract/CDH3SMZRIUPR47BKLOIAMC65YYSMP72QH2AADE3MHB457XUQL4XUCLD3) | `memo_outbox` |
 | Native XLM SAC | [`CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`](https://stellar.expert/explorer/testnet/contract/CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC) | `memo_outbox_xlm_sac` |
+| Testnet USDC SAC (Circle issuer `GBBD47IF…LFLA5`), registered in MemoOutbox | [`CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`](https://stellar.expert/explorer/testnet/contract/CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA) | (no alias) |
 | Demo smart account (**unaudited demo**) | [`CCZRZDPEUNMEVYSZMLG2EKGSTMM5H6UAVZQY56IYPU2TEFWMFXVB53MP`](https://stellar.expert/explorer/testnet/contract/CCZRZDPEUNMEVYSZMLG2EKGSTMM5H6UAVZQY56IYPU2TEFWMFXVB53MP) | `demo_smart_account` |
 
 On-chain config: `min_deadline_ledgers = 12`, `max_deadline_ledgers = 17280`, `paused = false`.
@@ -150,7 +168,7 @@ For more detail, see [phase2.md](phase2.md) (deploy, #1, #2) and [phase3.md](pha
 
 | | |
 |---|---|
-| ✅ **Live on Testnet** | The MemoOutbox escrow contract with `create_withdrawal`, `mark_fulfilled` and permissionless `refund`. A relay that sent real Classic payments with the exact memo, in XLM (#1, #3, #4) and Testnet USDC (#5, #6). A smart account `C…` signing through `__check_auth` (#3, #4). SEP-29 `memo_required` on the demo exchange account. |
+| ✅ **Live on Testnet** | The MemoOutbox escrow contract with `create_withdrawal`, `mark_fulfilled` and permissionless `refund`. A relay that sent real Classic payments with the exact memo, in XLM (#1, #3, #4) and Testnet USDC (#5, #6). A smart account `C…` signing through `__check_auth` (#3–#6). SEP-29 `memo_required` on the demo exchange account. |
 | 💻 **Local in your browser** | All ClearShield checks: StrKey checksums, memo rules, asset scoring, address poisoning, claimable spam, the pre-sign receipt. The live SEP-29 and claimable-balance lookups call public Horizon directly from the browser. |
 | 🧪 **Demo-only** | `demo_smart_account` is a minimal single-key account, **not an audited wallet**. The 1-click demo trigger runs only on Testnet, is capped at ≤ 2 XLM or 2 USDC and has a 15 s cooldown. The verified-asset list holds only Circle USDC/EURC. The fake issuers and spam senders in the samples are placeholder addresses. |
 | ⚠️ **Not done / untested** | The Freighter wallet send path builds and typechecks but wasn't tested end to end in a browser with the extension. There's no Mainnet deployment. There's no relayer bond or slashing. |
@@ -186,7 +204,7 @@ What you get depends on your machine:
   - `/health`, `/withdrawals/:id` (live `get_withdrawal`) and `/demo/config` work;
   - signing routes are refused (`/relay/:id` → 503, `/demo/withdraw` → 403);
   - ClearShield, live SEP-29, the M/W matrix and on-chain proof lookups all work.
-- **With the Testnet demo identities** in your Stellar CLI (`memo-relayer` and `memo-sender`, optionally `demo-sa-owner`), the relay signs and the **Send** button creates a real withdrawal from the smart account (≤ 2 XLM).
+- **With the Testnet demo identities** in your Stellar CLI (`memo-relayer` and `memo-sender`, optionally `demo-sa-owner`), the relay signs and the **Send** button creates a real withdrawal from the smart account (≤ 2 XLM or 2 USDC).
 
 ### Environment variables (all optional, none secret)
 
@@ -199,6 +217,7 @@ What you get depends on your machine:
 | `ENABLE_DEMO_TRIGGER` | auto in `npm run demo` | Set `false` to force the trigger off |
 | `RELAY_READ_ONLY` | `false` | `true` starts the relay without loading any key |
 | `DEMO_COOLDOWN_MS` | `15000` | Minimum gap between accepted demo requests |
+| `USDC_SAC_ID` | Testnet USDC SAC | Token used when the demo trigger is asked for `asset: "USDC"` |
 | `VITE_RELAY_URL` | `http://localhost:3001` | Relay URL baked into the web bundle (public) |
 
 See [.env.example](.env.example) for the full list. Keys are **never** read from the repo: the relay loads them in memory from Stellar CLI identities, or from `*_SECRET` variables set only in the runtime environment.
@@ -235,7 +254,7 @@ Deploying your own copy: [scripts/deploy-testnet.sh](scripts/deploy-testnet.sh).
 - **Sign → save → submit idempotency.** The relay signs the Classic transaction, saves its hash and envelope to a crash-safe state file (temp file, fsync, rename), then submits. A retry resends the **same** envelope, and the sequence number guarantees at most one payment. Processing is serialised, and the relay won't start a payout too close to the deadline (safety margin).
 - **The demo trigger is Testnet-only.**
   - `POST /demo/withdraw` is off unless `ENABLE_DEMO_TRIGGER=true` **and** the passphrase is exactly Testnet.
-  - Requests are capped at ≤ 2 XLM, with a 15 s cooldown and a 4 KB body limit.
+  - Requests are capped at ≤ 2 XLM or 2 USDC, with a 15 s cooldown and a 4 KB body limit.
   - ClearShield validation runs before anything is signed.
   - It needs a relayer, so it's off whenever the relay is read-only.
 - **`demo_smart_account` is DEMO ONLY, not an audited production smart wallet.** It has one ed25519 owner, with no policies, limits, recovery or rotation.
@@ -255,12 +274,11 @@ packages/
   guard-sdk/            ClearShield: destination, memo, scamGuard, receipt (TS), 51 tests
 apps/
   relay/                Crash-safe relayer + JSON API + Testnet demo trigger, 68 tests
-  web/                  Vite + React + Tailwind judge UI, 34 tests
+  web/                  Vite + React + Tailwind wallet-style app (Home, Send, ClearShield, Activity, Proofs), 34 tests
 scripts/
   demo.mjs              npm run demo
   deploy-testnet.sh     reproducible Testnet deploy (CLI identities, no secrets)
 AGENTS.md               guide for AI agents / contributors
-SUBMISSION.md           hackathon submission copy + demo video script
 phase1-4.md             build log with verified results
 ```
 
